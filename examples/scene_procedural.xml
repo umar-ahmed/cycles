@@ -1,0 +1,91 @@
+<cycles>
+
+<!-- Camera -->
+<transform translate="0 2 -6" rotate="12 1 0 0">
+    <camera type="perspective" fov="0.9" width="1000" height="600" />
+</transform>
+
+<!-- Sky -->
+<background>
+    <sky_texture name="sky" sky_type="multiple_scattering" sun_elevation="0.4" sun_rotation="1.2"
+                 altitude="100" air_density="1" aerosol_density="0.3" ozone_density="1"
+                 sun_disc="true" sun_size="0.009" sun_intensity="1" />
+    <connect from="sky color" to="output surface" />
+</background>
+
+<!-- Floor - wave pattern -->
+<shader name="floor_wave">
+    <wave_texture name="wave" wave_type="bands" scale="3.0" distortion="4.0"
+                  detail="3.0" detail_scale="1.5" />
+    <diffuse_bsdf name="diff" />
+    <connect from="wave color" to="diff color" />
+    <connect from="diff bsdf" to="output surface" />
+</shader>
+<transform rotate="90 1 0 0">
+<transform translate="0 0 1">
+<state shader="floor_wave">
+    <mesh P="-8 8 0  8 8 0  8 -8 0  -8 -8 0" nverts="4" verts="0 1 2 3" />
+</state>
+</transform>
+</transform>
+
+<!-- Brick sphere (left) -->
+<shader name="brick_mat">
+    <brick_texture name="brick" scale="8.0" color1="0.7 0.15 0.08" color2="0.75 0.2 0.1"
+                   mortar="0.85 0.85 0.8" mortar_size="0.02" bias="0.0"
+                   brick_width="0.5" row_height="0.25" />
+    <diffuse_bsdf name="diff" />
+    <connect from="brick color" to="diff color" />
+    <connect from="diff bsdf" to="output surface" />
+</shader>
+<transform translate="-2 1 0" scale="1 1 1">
+<state interpolation="smooth" shader="brick_mat">
+    <include src="objects/sphere.xml" />
+</state>
+</transform>
+
+<!-- Magic texture sphere (center-back) -->
+<shader name="magic_mat">
+    <magic_texture name="magic" depth="5" scale="3.0" distortion="2.0" />
+    <emission name="emit" strength="0.5" />
+    <diffuse_bsdf name="diff" />
+    <mix_closure name="mix" fac="0.3" />
+    <connect from="magic color" to="emit color" />
+    <connect from="magic color" to="diff color" />
+    <connect from="diff bsdf" to="mix closure1" />
+    <connect from="emit emission" to="mix closure2" />
+    <connect from="mix closure" to="output surface" />
+</shader>
+<transform translate="0 1 1" scale="1 1 1">
+<state interpolation="smooth" shader="magic_mat">
+    <include src="objects/sphere.xml" />
+</state>
+</transform>
+
+<!-- Voronoi texture sphere (right) -->
+<shader name="voronoi_mat">
+    <voronoi_texture name="voronoi" feature="f1" scale="6.0" randomness="1.0" />
+    <glossy_bsdf name="glossy" roughness="0.3" />
+    <connect from="voronoi color" to="glossy color" />
+    <connect from="glossy bsdf" to="output surface" />
+</shader>
+<transform translate="2 1 0" scale="1 1 1">
+<state interpolation="smooth" shader="voronoi_mat">
+    <include src="objects/sphere.xml" />
+</state>
+</transform>
+
+<!-- Noise texture suzanne (front-center) -->
+<shader name="noise_mat">
+    <noise_texture name="noise" scale="5.0" detail="8.0" roughness="0.6" />
+    <principled_bsdf name="principled" metallic="0.8" roughness="0.15" />
+    <connect from="noise color" to="principled base_color" />
+    <connect from="principled bsdf" to="output surface" />
+</shader>
+<transform translate="0 0.6 -1.2" rotate="90 0 1 0" scale="0.6 0.6 0.6">
+<state interpolation="smooth" shader="noise_mat">
+    <include src="objects/suzanne.xml" />
+</state>
+</transform>
+
+</cycles>

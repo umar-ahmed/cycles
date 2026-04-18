@@ -1,0 +1,84 @@
+<cycles>
+
+<!-- Camera looking into box from -Z side -->
+<transform translate="0 0 -2.8">
+    <camera type="perspective" fov="0.95" width="800" height="800" />
+</transform>
+
+<!-- Ceiling Light -->
+<shader name="light_shader">
+    <emission name="emit" color="1.0 0.95 0.85" strength="15" />
+    <connect from="emit emission" to="output surface" />
+</shader>
+<transform translate="0 1 0">
+<state shader="light_shader">
+    <mesh P="-0.25 0 -0.25  0.25 0 -0.25  0.25 0 0.25  -0.25 0 0.25" nverts="4" verts="0 1 2 3" />
+</state>
+</transform>
+
+<!-- White diffuse -->
+<shader name="white">
+    <diffuse_bsdf name="diff" color="0.73 0.73 0.73" />
+    <connect from="diff bsdf" to="output surface" />
+</shader>
+
+<!-- Red diffuse -->
+<shader name="red">
+    <diffuse_bsdf name="diff" color="0.65 0.05 0.05" />
+    <connect from="diff bsdf" to="output surface" />
+</shader>
+
+<!-- Green diffuse -->
+<shader name="green">
+    <diffuse_bsdf name="diff" color="0.12 0.45 0.15" />
+    <connect from="diff bsdf" to="output surface" />
+</shader>
+
+<!-- Floor (Y = -1) -->
+<state shader="white">
+    <mesh P="-1 -1 -1  1 -1 -1  1 -1 1  -1 -1 1" nverts="4" verts="0 1 2 3" />
+</state>
+
+<!-- Ceiling (Y = 1) -->
+<state shader="white">
+    <mesh P="-1 1 1  1 1 1  1 1 -1  -1 1 -1" nverts="4" verts="0 1 2 3" />
+</state>
+
+<!-- Back wall (Z = 1) -->
+<state shader="white">
+    <mesh P="-1 -1 1  1 -1 1  1 1 1  -1 1 1" nverts="4" verts="0 1 2 3" />
+</state>
+
+<!-- Left wall (X = -1, red) -->
+<state shader="red">
+    <mesh P="-1 -1 1  -1 -1 -1  -1 1 -1  -1 1 1" nverts="4" verts="0 1 2 3" />
+</state>
+
+<!-- Right wall (X = 1, green) -->
+<state shader="green">
+    <mesh P="1 -1 -1  1 -1 1  1 1 1  1 1 -1" nverts="4" verts="0 1 2 3" />
+</state>
+
+<!-- Glass sphere (left side) -->
+<shader name="glass_mat">
+    <glass_bsdf name="glass" IOR="1.5" color="1.0 1.0 1.0" roughness="0.0" />
+    <connect from="glass bsdf" to="output surface" />
+</shader>
+<transform translate="-0.4 -0.65 0.2" scale="0.35 0.35 0.35">
+<state interpolation="smooth" shader="glass_mat">
+    <include src="objects/sphere.xml" />
+</state>
+</transform>
+
+<!-- Gold metal sphere (right side) -->
+<shader name="metal_mat">
+    <glossy_bsdf name="glossy" color="0.95 0.64 0.37" roughness="0.05" />
+    <connect from="glossy bsdf" to="output surface" />
+</shader>
+<transform translate="0.4 -0.75 -0.15" scale="0.25 0.25 0.25">
+<state interpolation="smooth" shader="metal_mat">
+    <include src="objects/sphere.xml" />
+</state>
+</transform>
+
+</cycles>
