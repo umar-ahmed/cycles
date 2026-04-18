@@ -8180,4 +8180,118 @@ void RaycastNode::compile(OSLCompiler &compiler)
   compiler.add(this, "node_raycast");
 }
 
+/* Register All Shader Node Types.
+ *
+ * NODE_DEFINE uses lazy initialization: node types are only registered in
+ * NodeType::types() the first time get_node_type() is called (typically via
+ * constructing an instance). For the standalone XML parser, no shader nodes
+ * are constructed before parsing, so NodeType::find() fails for unregistered
+ * types. This function forces registration of all shader node types. */
+
+void shader_node_types_register()
+{
+  static bool registered = false;
+  if (registered) {
+    return;
+  }
+  registered = true;
+
+  ImageTextureNode::get_node_type();
+  EnvironmentTextureNode::get_node_type();
+  SkyTextureNode::get_node_type();
+  GradientTextureNode::get_node_type();
+  NoiseTextureNode::get_node_type();
+  GaborTextureNode::get_node_type();
+  VoronoiTextureNode::get_node_type();
+  IESLightNode::get_node_type();
+  WhiteNoiseTextureNode::get_node_type();
+  WaveTextureNode::get_node_type();
+  MagicTextureNode::get_node_type();
+  CheckerTextureNode::get_node_type();
+  BrickTextureNode::get_node_type();
+  NormalNode::get_node_type();
+  MappingNode::get_node_type();
+  RGBToBWNode::get_node_type();
+  MetallicBsdfNode::get_node_type();
+  GlossyBsdfNode::get_node_type();
+  GlassBsdfNode::get_node_type();
+  RefractionBsdfNode::get_node_type();
+  ToonBsdfNode::get_node_type();
+  SheenBsdfNode::get_node_type();
+  DiffuseBsdfNode::get_node_type();
+  PrincipledBsdfNode::get_node_type();
+  TranslucentBsdfNode::get_node_type();
+  TransparentBsdfNode::get_node_type();
+  RayPortalBsdfNode::get_node_type();
+  SubsurfaceScatteringNode::get_node_type();
+  EmissionNode::get_node_type();
+  BackgroundNode::get_node_type();
+  HoldoutNode::get_node_type();
+  AmbientOcclusionNode::get_node_type();
+  AbsorptionVolumeNode::get_node_type();
+  ScatterVolumeNode::get_node_type();
+  VolumeCoefficientsNode::get_node_type();
+  PrincipledVolumeNode::get_node_type();
+  PrincipledHairBsdfNode::get_node_type();
+  HairBsdfNode::get_node_type();
+  GeometryNode::get_node_type();
+  TextureCoordinateNode::get_node_type();
+  UVMapNode::get_node_type();
+  LightPathNode::get_node_type();
+  LightFalloffNode::get_node_type();
+  ObjectInfoNode::get_node_type();
+  ParticleInfoNode::get_node_type();
+  HairInfoNode::get_node_type();
+  PointInfoNode::get_node_type();
+  VolumeInfoNode::get_node_type();
+  VertexColorNode::get_node_type();
+  ValueNode::get_node_type();
+  ColorNode::get_node_type();
+  AddClosureNode::get_node_type();
+  MixClosureNode::get_node_type();
+  MixClosureWeightNode::get_node_type();
+  InvertNode::get_node_type();
+  MixNode::get_node_type();
+  MixColorNode::get_node_type();
+  MixFloatNode::get_node_type();
+  MixVectorNode::get_node_type();
+  MixVectorNonUniformNode::get_node_type();
+  CombineColorNode::get_node_type();
+  CombineXYZNode::get_node_type();
+  GammaNode::get_node_type();
+  BrightContrastNode::get_node_type();
+  SeparateColorNode::get_node_type();
+  SeparateXYZNode::get_node_type();
+  HSVNode::get_node_type();
+  AttributeNode::get_node_type();
+  CameraNode::get_node_type();
+  FresnelNode::get_node_type();
+  LayerWeightNode::get_node_type();
+  WireframeNode::get_node_type();
+  WavelengthNode::get_node_type();
+  BlackbodyNode::get_node_type();
+  OutputNode::get_node_type();
+  MapRangeNode::get_node_type();
+  VectorMapRangeNode::get_node_type();
+  ClampNode::get_node_type();
+  OutputAOVNode::get_node_type();
+  MathNode::get_node_type();
+  VectorMathNode::get_node_type();
+  VectorRotateNode::get_node_type();
+  VectorTransformNode::get_node_type();
+  BumpNode::get_node_type();
+  RGBCurvesNode::get_node_type();
+  VectorCurvesNode::get_node_type();
+  FloatCurveNode::get_node_type();
+  RGBRampNode::get_node_type();
+  SetNormalNode::get_node_type();
+  NormalMapNode::get_node_type();
+  RadialTilingNode::get_node_type();
+  TangentNode::get_node_type();
+  BevelNode::get_node_type();
+  DisplacementNode::get_node_type();
+  VectorDisplacementNode::get_node_type();
+  RaycastNode::get_node_type();
+}
+
 CCL_NAMESPACE_END

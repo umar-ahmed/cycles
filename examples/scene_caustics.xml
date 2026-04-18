@@ -27,15 +27,16 @@
 />
 <connect from="PointLight_emit emission" to="output surface"/>
 </shader>
+<transform translate="4 0 4">
 <state shader="PointLight_shader">
 <light
     name="PointLight"
     light_type="point"
     strength="1 1 1"
-    tfm="1 0 0 4  0 1 0 0  0 0 1 4"
     use_caustics="true"
 />
 </state>
+</transform>
 
 <!--Suzanne-->
 <shader name="Suzanne">

@@ -1861,4 +1861,7 @@ class RaycastNode : public ShaderNode {
   NODE_SOCKET_API(bool, only_local)
 };
 
+/* Force-register all shader node types for standalone XML parsing. */
+void shader_node_types_register();
+
 CCL_NAMESPACE_END

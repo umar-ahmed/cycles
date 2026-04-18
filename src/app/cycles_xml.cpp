@@ -361,12 +361,29 @@ static void xml_read_shader(XMLReadState &state, const xml_node node)
 
 static void xml_read_background(XMLReadState &state, const xml_node node)
 {
+  Scene *scene = state.scene;
+
   /* Background Settings */
-  xml_read_node(state, state.scene->background, node);
+  xml_read_node(state, scene->background, node);
 
   /* Background Shader */
-  Shader *shader = state.scene->default_background;
+  Shader *shader = scene->default_background;
   xml_read_shader_graph(state, shader, node);
+
+  /* Create a BackgroundLight so the background is properly represented as an
+   * object in the scene. This is required for world volume rendering (the
+   * volume octree needs an object index) and also enables MIS for environment
+   * lighting. Blender always creates this light during sync; the standalone
+   * XML parser needs to do it explicitly. */
+  BackgroundLight *bg_light = scene->create_node<BackgroundLight>();
+  array<Node *> used_shaders;
+  used_shaders.push_back_slow(shader);
+  bg_light->set_used_shaders(used_shaders);
+
+  Object *object = scene->create_node<Object>();
+  object->set_tfm(transform_identity());
+  object->set_visibility(PATH_RAY_ALL_VISIBILITY & ~PATH_RAY_CAMERA);
+  object->set_geometry(bg_light);
 }
 
 /* Mesh */
@@ -865,6 +882,11 @@ static void xml_read_include(XMLReadState &state, const string &src)
 
 void xml_read_file(Scene *scene, const char *filepath)
 {
+  /* Ensure all shader node types are registered before XML parsing,
+   * since NODE_DEFINE uses lazy initialization that requires get_node_type()
+   * to be called at least once per node class. */
+  shader_node_types_register();
+
   XMLReadState state;
 
   state.scene = scene;
