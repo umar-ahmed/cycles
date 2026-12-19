@@ -8,12 +8,6 @@
 #  include "kernel/device/cpu/compat.h"
 #endif
 
-#if !defined(__KERNEL_GPU__) && defined(WITH_EMBREE)
-#  include <embree4/rtcore.h>
-#  include <embree4/rtcore_scene.h>
-#  define __EMBREE__
-#endif
-
 #ifdef __APPLE__
 #  include <TargetConditionals.h>
 #endif
@@ -1335,11 +1329,9 @@ enum KernelBVHLayout {
   BVH_LAYOUT_NONE = 0,
 
   BVH_LAYOUT_BVH2 = (1 << 0),
-  BVH_LAYOUT_EMBREE = (1 << 1),
 
   /* Default BVH layout to use for CPU. */
-  BVH_LAYOUT_AUTO = BVH_LAYOUT_EMBREE,
-  BVH_LAYOUT_ALL = BVH_LAYOUT_BVH2 | BVH_LAYOUT_EMBREE,
+  BVH_LAYOUT_AUTO = BVH_LAYOUT_BVH2,
 };
 
 /* Specialized struct that can become constants in dynamic compilation. */
@@ -1408,20 +1400,6 @@ struct ccl_align(16) KernelData {
 #define KERNEL_STRUCT_BEGIN(name, parent) name parent;
 #include "kernel/data_template.h"
 
-  /* Device specific BVH. */
-#ifdef __EMBREE__
-#  if RTC_VERSION >= 40400
-  RTCTraversable device_bvh;
-#  else
-  RTCScene device_bvh;
-#  endif
-#  ifndef __KERNEL_64_BIT__
-  int pad1;
-#  endif
-#else
-  int device_bvh, pad1;
-#endif
-  int pad2, pad3;
 };
 static_assert_align(KernelData, 16);
 

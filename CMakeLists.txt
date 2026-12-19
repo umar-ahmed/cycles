@@ -122,7 +122,6 @@ option(WITH_LIBS_PRECOMPILED        "Use precompiled library dependencies" ON)
 
 # Library dependencies
 option(WITH_CYCLES_ALEMBIC          "Build with Alembic procedural support" ON)
-option(WITH_CYCLES_EMBREE           "Build with Embree support" ON)
 option(WITH_CYCLES_LOGGING          "Build with logging support (using glog)" OFF)
 option(WITH_CYCLES_OPENCOLORIO      "Build with OpenColorIO support" ON)
 option(WITH_CYCLES_OPENIMAGEDENOISE "Build with OpenImageDenoise support" ON)

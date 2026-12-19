@@ -93,7 +93,6 @@ function(cycles_external_libraries_append libraries)
     bf::dependencies::openimageio
     bf::dependencies::pthreads
     bf::dependencies::zlib
-    bf::dependencies::optional::embree
     bf::dependencies::optional::opencolorio
     bf::dependencies::openexr
     bf::dependencies::optional::openimagedenoise

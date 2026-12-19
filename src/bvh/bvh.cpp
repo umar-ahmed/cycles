@@ -9,10 +9,6 @@
 
 #include "bvh/bvh2.h"
 
-#ifdef WITH_EMBREE
-#  include "bvh/embree.h"
-#endif
-
 #include "util/log.h"
 
 CCL_NAMESPACE_BEGIN
@@ -26,10 +22,6 @@ const char *bvh_layout_name(BVHLayout layout)
       return "NONE";
     case BVH_LAYOUT_BVH2:
       return "BVH2";
-    case BVH_LAYOUT_EMBREE:
-      return "EMBREE";
-    case BVH_LAYOUT_ALL:
-      return "ALL";
   }
   LOG_DFATAL << "Unsupported BVH layout was passed.";
   return "";
@@ -75,14 +67,7 @@ unique_ptr<BVH> BVH::create(const BVHParams &params,
   switch (params.bvh_layout) {
     case BVH_LAYOUT_BVH2:
       return make_unique<BVH2>(params, geometry, objects);
-    case BVH_LAYOUT_EMBREE:
-#ifdef WITH_EMBREE
-      return make_unique<BVHEmbree>(params, geometry, objects);
-#else
-      break;
-#endif
     case BVH_LAYOUT_NONE:
-    case BVH_LAYOUT_ALL:
       break;
   }
   LOG_DFATAL << "Requested unsupported BVH layout.";

@@ -40,7 +40,6 @@ set(SRC
 set(LIB
   PUBLIC bf::dependencies::openimageio
   PUBLIC bf::dependencies::optional::tbb
-  PUBLIC bf::dependencies::optional::embree
   PUBLIC bf::dependencies::optional::openpgl
   PUBLIC bf::dependencies::optional::openvdb
   PRIVATE bf::dependencies::optional::opencolorio

@@ -16,18 +16,6 @@
 #include "kernel/geom/point_intersect.h"
 #include "kernel/geom/triangle_intersect.h"
 
-/* Device specific acceleration structures for ray tracing. */
-
-#if defined(__EMBREE__)
-#  include "kernel/device/cpu/bvh.h"
-#  define __BVH2__
-#else
-#  define __BVH2__
-#endif
-
-#define IF_USING_EMBREE
-#define IF_NOT_USING_EMBREE
-
 CCL_NAMESPACE_BEGIN
 
 /* --------------------------------------------------------------------
@@ -36,56 +24,54 @@ CCL_NAMESPACE_BEGIN
 
 #ifdef __TRANSPARENT_SHADOWS__
 
-#  if defined(__BVH2__)
-#    define BVH_FUNCTION_NAME bvh_intersect_shadow_all
-#    define BVH_FUNCTION_FEATURES BVH_POINTCLOUD
+#  define BVH_FUNCTION_NAME bvh_intersect_shadow_all
+#  define BVH_FUNCTION_FEATURES BVH_POINTCLOUD
+#  include "kernel/bvh/shadow_all.h"
+
+#  if defined(__HAIR__)
+#    define BVH_FUNCTION_NAME bvh_intersect_shadow_all_hair
+#    define BVH_FUNCTION_FEATURES BVH_HAIR | BVH_POINTCLOUD
 #    include "kernel/bvh/shadow_all.h"
+#  endif
 
-#    if defined(__HAIR__)
-#      define BVH_FUNCTION_NAME bvh_intersect_shadow_all_hair
-#      define BVH_FUNCTION_FEATURES BVH_HAIR | BVH_POINTCLOUD
-#      include "kernel/bvh/shadow_all.h"
-#    endif
+#  if defined(__OBJECT_MOTION__)
+#    define BVH_FUNCTION_NAME bvh_intersect_shadow_all_motion
+#    define BVH_FUNCTION_FEATURES BVH_MOTION | BVH_POINTCLOUD
+#    include "kernel/bvh/shadow_all.h"
+#  endif
 
-#    if defined(__OBJECT_MOTION__)
-#      define BVH_FUNCTION_NAME bvh_intersect_shadow_all_motion
-#      define BVH_FUNCTION_FEATURES BVH_MOTION | BVH_POINTCLOUD
-#      include "kernel/bvh/shadow_all.h"
-#    endif
-
-#    if defined(__HAIR__) && defined(__OBJECT_MOTION__)
-#      define BVH_FUNCTION_NAME bvh_intersect_shadow_all_hair_motion
-#      define BVH_FUNCTION_FEATURES BVH_HAIR | BVH_MOTION | BVH_POINTCLOUD
-#      include "kernel/bvh/shadow_all.h"
-#    endif
+#  if defined(__HAIR__) && defined(__OBJECT_MOTION__)
+#    define BVH_FUNCTION_NAME bvh_intersect_shadow_all_hair_motion
+#    define BVH_FUNCTION_FEATURES BVH_HAIR | BVH_MOTION | BVH_POINTCLOUD
+#    include "kernel/bvh/shadow_all.h"
+#  endif
 
 ccl_device_inline void scene_intersect_shadow_all_bvh2(
     KernelGlobals kg,
     const ccl_private Ray *ccl_restrict ray,
     ccl_private BVHShadowAllPayload &ccl_restrict payload)
 {
-#    ifdef __OBJECT_MOTION__
+#  ifdef __OBJECT_MOTION__
   if (kernel_data.bvh.have_motion) {
-#      ifdef __HAIR__
+#    ifdef __HAIR__
     if (kernel_data.bvh.have_curves) {
       bvh_intersect_shadow_all_hair_motion(kg, ray, payload);
       return;
     }
-#      endif /* __HAIR__ */
+#    endif /* __HAIR__ */
     bvh_intersect_shadow_all_motion(kg, ray, payload);
     return;
   }
-#    endif /* __OBJECT_MOTION__ */
+#  endif /* __OBJECT_MOTION__ */
 
-#    ifdef __HAIR__
+#  ifdef __HAIR__
   if (kernel_data.bvh.have_curves) {
     bvh_intersect_shadow_all_hair(kg, ray, payload);
     return;
   }
-#    endif /* __HAIR__ */
+#  endif /* __HAIR__ */
   bvh_intersect_shadow_all(kg, ray, payload);
 }
-#  endif /* __BVH2__ */
 
 ccl_device_intersect void scene_intersect_shadow_all(KernelGlobals kg,
                                                      IntegratorShadowState state,
@@ -115,37 +101,14 @@ ccl_device_intersect void scene_intersect_shadow_all(KernelGlobals kg,
   payload.max_transparent_hits = max_transparent_hits;
   payload.max_record_isect_t = ray->tmax;
 
-#  ifdef __EMBREE__
-  IF_USING_EMBREE
-  {
-    if (kernel_data.device_bvh) {
-      kernel_embree_intersect_shadow_all(kg, ray, payload);
-      *num_recorded_hits = payload.num_recorded_hits;
-      *throughput = payload.throughput;
-      return;
-    }
-  }
-#  endif
+  scene_intersect_shadow_all_bvh2(kg, ray, payload);
 
-  IF_NOT_USING_EMBREE
-  {
-#  if defined(__BVH2__)
-    scene_intersect_shadow_all_bvh2(kg, ray, payload);
-#  endif
-
-    *num_recorded_hits = payload.num_recorded_hits;
-    *throughput = payload.throughput;
-
-    return;
-  }
-
-  kernel_assert(false);
+  *num_recorded_hits = payload.num_recorded_hits;
+  *throughput = payload.throughput;
 }
 #endif /* __TRANSPARENT_SHADOWS__ */
 
 // ------------------------------------------------------------------------------------------------
-
-#ifdef __BVH2__
 
 /* BVH2
  *
@@ -162,27 +125,27 @@ ccl_device_intersect void scene_intersect_shadow_all(KernelGlobals kg,
 
 /* Regular BVH traversal */
 
-#  define BVH_FUNCTION_NAME bvh_intersect
-#  define BVH_FUNCTION_FEATURES BVH_POINTCLOUD
+#define BVH_FUNCTION_NAME bvh_intersect
+#define BVH_FUNCTION_FEATURES BVH_POINTCLOUD
+#include "kernel/bvh/traversal.h"
+
+#if defined(__HAIR__)
+#  define BVH_FUNCTION_NAME bvh_intersect_hair
+#  define BVH_FUNCTION_FEATURES BVH_HAIR | BVH_POINTCLOUD
 #  include "kernel/bvh/traversal.h"
+#endif
 
-#  if defined(__HAIR__)
-#    define BVH_FUNCTION_NAME bvh_intersect_hair
-#    define BVH_FUNCTION_FEATURES BVH_HAIR | BVH_POINTCLOUD
-#    include "kernel/bvh/traversal.h"
-#  endif
+#if defined(__OBJECT_MOTION__)
+#  define BVH_FUNCTION_NAME bvh_intersect_motion
+#  define BVH_FUNCTION_FEATURES BVH_MOTION | BVH_POINTCLOUD
+#  include "kernel/bvh/traversal.h"
+#endif
 
-#  if defined(__OBJECT_MOTION__)
-#    define BVH_FUNCTION_NAME bvh_intersect_motion
-#    define BVH_FUNCTION_FEATURES BVH_MOTION | BVH_POINTCLOUD
-#    include "kernel/bvh/traversal.h"
-#  endif
-
-#  if defined(__HAIR__) && defined(__OBJECT_MOTION__)
-#    define BVH_FUNCTION_NAME bvh_intersect_hair_motion
-#    define BVH_FUNCTION_FEATURES BVH_HAIR | BVH_MOTION | BVH_POINTCLOUD
-#    include "kernel/bvh/traversal.h"
-#  endif
+#if defined(__HAIR__) && defined(__OBJECT_MOTION__)
+#  define BVH_FUNCTION_NAME bvh_intersect_hair_motion
+#  define BVH_FUNCTION_FEATURES BVH_HAIR | BVH_MOTION | BVH_POINTCLOUD
+#  include "kernel/bvh/traversal.h"
+#endif
 
 ccl_device_intersect bool scene_intersect(KernelGlobals kg,
                                           const ccl_private Ray *ray,
@@ -193,40 +156,25 @@ ccl_device_intersect bool scene_intersect(KernelGlobals kg,
     return false;
   }
 
-#  ifdef __EMBREE__
-  IF_USING_EMBREE
-  {
-    if (kernel_data.device_bvh) {
-      return kernel_embree_intersect(kg, ray, visibility, isect);
-    }
-  }
-#  endif
-
-  IF_NOT_USING_EMBREE
-  {
-#  ifdef __OBJECT_MOTION__
-    if (kernel_data.bvh.have_motion) {
-#    ifdef __HAIR__
-      if (kernel_data.bvh.have_curves) {
-        return bvh_intersect_hair_motion(kg, ray, isect, visibility);
-      }
-#    endif /* __HAIR__ */
-
-      return bvh_intersect_motion(kg, ray, isect, visibility);
-    }
-#  endif /* __OBJECT_MOTION__ */
-
+#ifdef __OBJECT_MOTION__
+  if (kernel_data.bvh.have_motion) {
 #  ifdef __HAIR__
     if (kernel_data.bvh.have_curves) {
-      return bvh_intersect_hair(kg, ray, isect, visibility);
+      return bvh_intersect_hair_motion(kg, ray, isect, visibility);
     }
 #  endif /* __HAIR__ */
 
-    return bvh_intersect(kg, ray, isect, visibility);
+    return bvh_intersect_motion(kg, ray, isect, visibility);
   }
+#endif /* __OBJECT_MOTION__ */
 
-  kernel_assert(false);
-  return false;
+#ifdef __HAIR__
+  if (kernel_data.bvh.have_curves) {
+    return bvh_intersect_hair(kg, ray, isect, visibility);
+  }
+#endif /* __HAIR__ */
+
+  return bvh_intersect(kg, ray, isect, visibility);
 }
 
 ccl_device_intersect bool scene_intersect_shadow(KernelGlobals kg,
@@ -239,17 +187,17 @@ ccl_device_intersect bool scene_intersect_shadow(KernelGlobals kg,
 
 /* Single object BVH traversal, for SSS/AO/bevel. */
 
-#  ifdef __BVH_LOCAL__
+#ifdef __BVH_LOCAL__
 
-#    define BVH_FUNCTION_NAME bvh_intersect_local
-#    define BVH_FUNCTION_FEATURES BVH_HAIR
+#  define BVH_FUNCTION_NAME bvh_intersect_local
+#  define BVH_FUNCTION_FEATURES BVH_HAIR
+#  include "kernel/bvh/local.h"
+
+#  if defined(__OBJECT_MOTION__)
+#    define BVH_FUNCTION_NAME bvh_intersect_local_motion
+#    define BVH_FUNCTION_FEATURES BVH_MOTION | BVH_HAIR
 #    include "kernel/bvh/local.h"
-
-#    if defined(__OBJECT_MOTION__)
-#      define BVH_FUNCTION_NAME bvh_intersect_local_motion
-#      define BVH_FUNCTION_FEATURES BVH_MOTION | BVH_HAIR
-#      include "kernel/bvh/local.h"
-#    endif
+#  endif
 
 template<bool single_hit = false>
 ccl_device_intersect bool scene_intersect_local(KernelGlobals kg,
@@ -266,44 +214,28 @@ ccl_device_intersect bool scene_intersect_local(KernelGlobals kg,
     return false;
   }
 
-#    ifdef __EMBREE__
-  IF_USING_EMBREE
-  {
-    if (kernel_data.device_bvh) {
-      return kernel_embree_intersect_local(
-          kg, ray, local_isect, local_object, lcg_state, max_hits);
-    }
+#  ifdef __OBJECT_MOTION__
+  if (kernel_data.bvh.have_motion) {
+    return bvh_intersect_local_motion(kg, ray, local_isect, local_object, lcg_state, max_hits);
   }
-#    endif
-
-  IF_NOT_USING_EMBREE
-  {
-#    ifdef __OBJECT_MOTION__
-    if (kernel_data.bvh.have_motion) {
-      return bvh_intersect_local_motion(kg, ray, local_isect, local_object, lcg_state, max_hits);
-    }
-#    endif /* __OBJECT_MOTION__ */
-    return bvh_intersect_local(kg, ray, local_isect, local_object, lcg_state, max_hits);
-  }
-
-  kernel_assert(false);
-  return false;
+#  endif /* __OBJECT_MOTION__ */
+  return bvh_intersect_local(kg, ray, local_isect, local_object, lcg_state, max_hits);
 }
-#  endif
+#endif
 
 /* Volume BVH traversal, for initializing or updating the volume stack. */
 
-#  if defined(__VOLUME__) && !defined(__VOLUME_RECORD_ALL__)
+#if defined(__VOLUME__) && !defined(__VOLUME_RECORD_ALL__)
 
-#    define BVH_FUNCTION_NAME bvh_intersect_volume
-#    define BVH_FUNCTION_FEATURES BVH_HAIR
+#  define BVH_FUNCTION_NAME bvh_intersect_volume
+#  define BVH_FUNCTION_FEATURES BVH_HAIR
+#  include "kernel/bvh/volume.h"
+
+#  if defined(__OBJECT_MOTION__)
+#    define BVH_FUNCTION_NAME bvh_intersect_volume_motion
+#    define BVH_FUNCTION_FEATURES BVH_MOTION | BVH_HAIR
 #    include "kernel/bvh/volume.h"
-
-#    if defined(__OBJECT_MOTION__)
-#      define BVH_FUNCTION_NAME bvh_intersect_volume_motion
-#      define BVH_FUNCTION_FEATURES BVH_MOTION | BVH_HAIR
-#      include "kernel/bvh/volume.h"
-#    endif
+#  endif
 
 ccl_device_intersect bool scene_intersect_volume(KernelGlobals kg,
                                                  const ccl_private Ray *ray,
@@ -314,45 +246,30 @@ ccl_device_intersect bool scene_intersect_volume(KernelGlobals kg,
     return false;
   }
 
-#    ifdef __EMBREE__
-  IF_USING_EMBREE
-  {
-    if (kernel_data.device_bvh) {
-      return kernel_embree_intersect_volume(kg, ray, isect, visibility);
-    }
+#  ifdef __OBJECT_MOTION__
+  if (kernel_data.bvh.have_motion) {
+    return bvh_intersect_volume_motion(kg, ray, isect, visibility);
   }
-#    endif
+#  endif /* __OBJECT_MOTION__ */
 
-  IF_NOT_USING_EMBREE
-  {
-#    ifdef __OBJECT_MOTION__
-    if (kernel_data.bvh.have_motion) {
-      return bvh_intersect_volume_motion(kg, ray, isect, visibility);
-    }
-#    endif /* __OBJECT_MOTION__ */
-
-    return bvh_intersect_volume(kg, ray, isect, visibility);
-  }
-
-  kernel_assert(false);
-  return false;
+  return bvh_intersect_volume(kg, ray, isect, visibility);
 }
-#  endif /* defined(__VOLUME__) && !defined(__VOLUME_RECORD_ALL__) */
+#endif /* defined(__VOLUME__) && !defined(__VOLUME_RECORD_ALL__) */
 
 /* Volume BVH traversal, for initializing or updating the volume stack.
  * Variation that records multiple intersections at once. */
 
-#  if defined(__VOLUME__) && defined(__VOLUME_RECORD_ALL__)
+#if defined(__VOLUME__) && defined(__VOLUME_RECORD_ALL__)
 
-#    define BVH_FUNCTION_NAME bvh_intersect_volume_all
-#    define BVH_FUNCTION_FEATURES BVH_HAIR
+#  define BVH_FUNCTION_NAME bvh_intersect_volume_all
+#  define BVH_FUNCTION_FEATURES BVH_HAIR
+#  include "kernel/bvh/volume_all.h"
+
+#  if defined(__OBJECT_MOTION__)
+#    define BVH_FUNCTION_NAME bvh_intersect_volume_all_motion
+#    define BVH_FUNCTION_FEATURES BVH_MOTION | BVH_HAIR
 #    include "kernel/bvh/volume_all.h"
-
-#    if defined(__OBJECT_MOTION__)
-#      define BVH_FUNCTION_NAME bvh_intersect_volume_all_motion
-#      define BVH_FUNCTION_FEATURES BVH_MOTION | BVH_HAIR
-#      include "kernel/bvh/volume_all.h"
-#    endif
+#  endif
 
 ccl_device_intersect uint scene_intersect_volume(KernelGlobals kg,
                                                  const ccl_private Ray *ray,
@@ -364,37 +281,20 @@ ccl_device_intersect uint scene_intersect_volume(KernelGlobals kg,
     return false;
   }
 
-#    ifdef __EMBREE__
-  IF_USING_EMBREE
-  {
-    if (kernel_data.device_bvh) {
-      return kernel_embree_intersect_volume(kg, ray, isect, max_hits, visibility);
-    }
+#  ifdef __OBJECT_MOTION__
+  if (kernel_data.bvh.have_motion) {
+    return bvh_intersect_volume_all_motion(kg, ray, isect, max_hits, visibility);
   }
-#    endif
+#  endif /* __OBJECT_MOTION__ */
 
-  IF_NOT_USING_EMBREE
-  {
-#    ifdef __OBJECT_MOTION__
-    if (kernel_data.bvh.have_motion) {
-      return bvh_intersect_volume_all_motion(kg, ray, isect, max_hits, visibility);
-    }
-#    endif /* __OBJECT_MOTION__ */
-
-    return bvh_intersect_volume_all(kg, ray, isect, max_hits, visibility);
-  }
-
-  kernel_assert(false);
-  return false;
+  return bvh_intersect_volume_all(kg, ray, isect, max_hits, visibility);
 }
 
-#  endif /* defined(__VOLUME__) && defined(__VOLUME_RECORD_ALL__) */
+#endif /* defined(__VOLUME__) && defined(__VOLUME_RECORD_ALL__) */
 
-#  undef BVH_FEATURE
-#  undef BVH_NAME_JOIN
-#  undef BVH_NAME_EVAL
-#  undef BVH_FUNCTION_FULL_NAME
-
-#endif /* __BVH2__ */
+#undef BVH_FEATURE
+#undef BVH_NAME_JOIN
+#undef BVH_NAME_EVAL
+#undef BVH_FUNCTION_FULL_NAME
 
 CCL_NAMESPACE_END

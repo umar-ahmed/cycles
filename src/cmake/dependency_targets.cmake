@@ -243,17 +243,6 @@ if(WITH_VULKAN_BACKEND)
 endif()
 
 # -----------------------------------------------------------------------------
-# Configure Embree
-
-add_library(bf_deps_optional_embree INTERFACE)
-add_library(bf::dependencies::optional::embree ALIAS bf_deps_optional_embree)
-
-if(WITH_CYCLES_EMBREE)
-  target_include_directories(bf_deps_optional_embree SYSTEM INTERFACE ${EMBREE_INCLUDE_DIRS})
-  target_link_libraries(bf_deps_optional_embree INTERFACE ${EMBREE_LIBRARIES})
-endif()
-
-# -----------------------------------------------------------------------------
 # Configure OpenPGL
 
 add_library(bf_deps_optional_openpgl INTERFACE)

@@ -15,7 +15,6 @@ set(SRC
   bvh2.cpp
   binning.cpp
   build.cpp
-  embree.cpp
   node.cpp
   sort.cpp
   split.cpp
@@ -28,7 +27,6 @@ set(SRC_HEADERS
   bvh2.h
   binning.h
   build.h
-  embree.h
   node.h
   params.h
   sort.h
@@ -39,16 +37,9 @@ set(SRC_HEADERS
 set(LIB
   PUBLIC cycles_scene
   PUBLIC cycles_util
-  PUBLIC bf::dependencies::optional::embree
 )
 
 include_directories(${INC})
 include_directories(SYSTEM ${INC_SYS})
-
-if(WITH_EMBREE)
-  list(APPEND LIB
-    ${EMBREE_LIBRARIES}
-  )
-endif()
 
 cycles_add_library(cycles_bvh "${LIB}" ${SRC} ${SRC_HEADERS})

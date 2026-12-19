@@ -14,10 +14,6 @@
 #  include <OSL/oslexec.h>
 #endif
 
-#ifdef WITH_EMBREE
-#  include <embree4/rtcore.h>
-#endif
-
 #include "device/cpu/kernel.h"
 #include "device/device.h"
 #include "device/memory.h"
@@ -45,14 +41,6 @@ class CPUDevice : public Device {
 
 #ifdef WITH_OSL
   OSLGlobals osl_globals;
-#endif
-#ifdef WITH_EMBREE
-#  if RTC_VERSION >= 40400
-  RTCTraversable embree_traversable = nullptr;
-#  else
-  RTCScene embree_traversable = nullptr;
-#  endif
-  RTCDevice embree_device;
 #endif
 #if defined(WITH_PATH_GUIDING)
   mutable unique_ptr<openpgl::cpp::Device> guiding_device;
@@ -83,7 +71,6 @@ class CPUDevice : public Device {
 
   bool has_unified_image_memory_all() const override;
 
-  void build_bvh(BVH *bvh, Progress &progress, bool refit) override;
 
   void *get_guiding_device() const override;
 

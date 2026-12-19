@@ -17,7 +17,6 @@ set(SRC_KERNEL_DEVICE_CPU
 )
 
 set(SRC_KERNEL_DEVICE_CPU_HEADERS
-  bvh.h
   compat.h
   globals.h
   kernel.h

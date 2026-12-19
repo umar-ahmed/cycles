@@ -17,10 +17,6 @@
 #  include <OSL/oslexec.h>
 #endif
 
-#ifdef WITH_EMBREE
-#  include <embree4/rtcore.h>
-#endif
-
 #include "device/cpu/kernel.h"
 
 #include "device/device.h"
@@ -28,8 +24,6 @@
 #include "kernel/device/cpu/kernel.h"
 #include "kernel/globals.h"
 #include "kernel/types.h"
-
-#include "bvh/embree.h"
 
 #include "session/buffers.h"
 
@@ -54,28 +48,16 @@ CPUDevice::CPUDevice(const DeviceInfo &info_, Stats &stats_, Profiler &profiler_
   if (info.cpu_threads == 0) {
     info.cpu_threads = TaskScheduler::max_concurrency();
   }
-
-#ifdef WITH_EMBREE
-  embree_device = rtcNewDevice("verbose=0");
-#endif
 }
 
 CPUDevice::~CPUDevice()
 {
-#ifdef WITH_EMBREE
-  rtcReleaseDevice(embree_device);
-#endif
-
   image_info->free();
 }
 
 BVHLayoutMask CPUDevice::get_bvh_layout_mask(uint64_t /*kernel_features*/) const
 {
-  BVHLayoutMask bvh_layout_mask = BVH_LAYOUT_BVH2;
-#ifdef WITH_EMBREE
-  bvh_layout_mask |= BVH_LAYOUT_EMBREE;
-#endif /* WITH_EMBREE */
-  return bvh_layout_mask;
+  return BVH_LAYOUT_BVH2;
 }
 
 void CPUDevice::mem_alloc(device_memory &mem)
@@ -177,17 +159,6 @@ device_ptr CPUDevice::mem_alloc_sub_ptr(device_memory &mem, const size_t offset,
 
 void CPUDevice::const_copy_to(const char *name, void *host, const size_t size)
 {
-#ifdef WITH_EMBREE
-  if (strcmp(name, "data") == 0) {
-    assert(size <= sizeof(KernelData));
-
-    /* Update scene handle (since it is different for each device on multi devices).
-     * This must be a raw pointer copy since at some points during scene update this
-     * pointer may be invalid. */
-    KernelData *const data = (KernelData *)host;
-    data->device_bvh = embree_traversable;
-  }
-#endif
 
   /* Update both the main one, and the per-thread globals in case of updates during
    * render from e.g. the texture cache. */
@@ -275,33 +246,6 @@ void CPUDevice::image_free(device_image &mem)
 bool CPUDevice::has_unified_image_memory_all() const
 {
   return true;
-}
-
-void CPUDevice::build_bvh(BVH *bvh, Progress &progress, bool refit)
-{
-#ifdef WITH_EMBREE
-  if (bvh->params.bvh_layout == BVH_LAYOUT_EMBREE) {
-    BVHEmbree *const bvh_embree = static_cast<BVHEmbree *>(bvh);
-    if (refit) {
-      bvh_embree->refit(progress);
-    }
-    else {
-      bvh_embree->build(progress, &stats, embree_device);
-    }
-
-    if (bvh->params.top_level) {
-#  if RTC_VERSION >= 40400
-      embree_traversable = rtcGetSceneTraversable(bvh_embree->scene);
-#  else
-      embree_traversable = bvh_embree->scene;
-#  endif
-    }
-  }
-  else
-#endif
-  {
-    Device::build_bvh(bvh, progress, refit);
-  }
 }
 
 void *CPUDevice::get_guiding_device() const

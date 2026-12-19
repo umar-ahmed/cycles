@@ -55,7 +55,6 @@ if(EXISTS ${_cycles_lib_dir} AND WITH_LIBS_PRECOMPILED)
   message(STATUS "Using precompiled libraries at ${_cycles_lib_dir}")
 
   _set_default(ALEMBIC_ROOT_DIR "${_cycles_lib_dir}/alembic")
-  _set_default(EMBREE_ROOT_DIR "${_cycles_lib_dir}/embree")
   _set_default(EPOXY_ROOT_DIR "${_cycles_lib_dir}/epoxy")
   _set_default(fmt_ROOT "${_cycles_lib_dir}/fmt")
   _set_default(IMATH_ROOT_DIR "${_cycles_lib_dir}/imath")
@@ -288,56 +287,6 @@ if(WITH_CYCLES_OPENCOLORIO)
     add_bundled_libraries(opencolorio/bin)
   else()
     add_bundled_libraries(opencolorio/lib)
-  endif()
-endif()
-
-###########################################################################
-# Embree
-###########################################################################
-
-if(WITH_CYCLES_EMBREE)
-  set(WITH_EMBREE ON)
-
-  if(MSVC AND EXISTS ${_cycles_lib_dir})
-    set(EMBREE_ROOT_DIR ${_cycles_lib_dir}/embree)
-    set(EMBREE_INCLUDE_DIRS ${EMBREE_ROOT_DIR}/include)
-    set(EMBREE_MAJOR_VERSION 4)
-
-    file(READ ${EMBREE_ROOT_DIR}/include/embree${EMBREE_MAJOR_VERSION}/rtcore_config.h _embree_config_header)
-    if(_embree_config_header MATCHES "#define EMBREE_SYCL_SUPPORT")
-      set(EMBREE_SYCL_SUPPORT TRUE)
-    else()
-      set(EMBREE_SYCL_SUPPORT FALSE)
-    endif()
-
-    set(EMBREE_LIBRARIES
-      optimized ${EMBREE_ROOT_DIR}/lib/embree${EMBREE_MAJOR_VERSION}.lib
-      debug ${EMBREE_ROOT_DIR}/lib/embree${EMBREE_MAJOR_VERSION}_d.lib
-    )
-
-    if(EMBREE_SYCL_SUPPORT)
-      # MSVC debug version of embree may have been compiled without SYCL support.
-      if(EXISTS ${EMBREE_ROOT_DIR}/lib/embree4_sycl_d.lib)
-        set(EMBREE_LIBRARIES
-          ${EMBREE_LIBRARIES}
-          optimized ${EMBREE_ROOT_DIR}/lib/embree4_sycl.lib
-          debug ${EMBREE_ROOT_DIR}/lib/embree4_sycl_d.lib
-        )
-      else()
-        set(EMBREE_LIBRARIES
-          ${EMBREE_LIBRARIES}
-          optimized ${EMBREE_ROOT_DIR}/lib/embree4_sycl.lib
-        )
-      endif()
-    endif()
-  else()
-    find_package(Embree 3.8.0 REQUIRED)
-  endif()
-  
-  if(WIN32)
-    add_bundled_libraries(embree/bin)
-  else()
-    add_bundled_libraries(embree/lib)
   endif()
 endif()
 
