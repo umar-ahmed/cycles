@@ -74,15 +74,6 @@ struct DecomposedTransform {
 
 /* Functions */
 
-#ifdef __KERNEL_METAL__
-/* transform_point specialized for ccl_global */
-ccl_device_inline float3 transform_point(const ccl_global Transform *t, const float3 a)
-{
-  const ccl_global metal::float3x3 &b(*(const ccl_global metal::float3x3 *)t);
-  return (a * b).xyz + make_float3(t->x.w, t->y.w, t->z.w);
-}
-#endif
-
 ccl_device_inline float3 transform_point(const ccl_private Transform *t, const float3 a)
 {
 #if defined(__KERNEL_SSE__) && defined(__KERNEL_SSE2__)
@@ -260,7 +251,6 @@ ccl_device_inline Transform make_transform_frame(const float3 N)
   return make_transform(dx.x, dx.y, dx.z, 0.0f, dy.x, dy.y, dy.z, 0.0f, N.x, N.y, N.z, 0.0f);
 }
 
-#if !defined(__KERNEL_METAL__)
 ccl_device_inline Transform operator*(const Transform a, const Transform b)
 {
   const float4 c_x = make_float4(b.x.x, b.y.x, b.z.x, 0.0f);
@@ -275,7 +265,6 @@ ccl_device_inline Transform operator*(const Transform a, const Transform b)
 
   return t;
 }
-#endif
 
 ccl_device_inline Transform transform_zero()
 {
@@ -457,10 +446,6 @@ ccl_device_inline Transform transform_empty()
 
 ccl_device_inline float4 quat_interpolate(const float4 q1, const float4 q2, const float t)
 {
-  /* Optix and MetalRT are using linear interpolation to interpolate motion transformations. */
-#if defined(__KERNEL_GPU_RAYTRACING__)
-  return normalize((1.0f - t) * q1 + t * q2);
-#else /* defined(__KERNEL_GPU_RAYTRACING__) */
   /* NOTE: this does not ensure rotation around shortest angle, q1 and q2
    * are assumed to be matched already in transform_motion_decompose */
   const float costheta = dot(q1, q2);
@@ -477,7 +462,6 @@ ccl_device_inline float4 quat_interpolate(const float4 q1, const float4 q2, cons
   const float thetap = theta * t;
   return q1 * cosf(thetap) + qperp * sinf(thetap);
 
-#endif /* defined(__KERNEL_GPU_RAYTRACING__) */
 }
 
 #ifndef __KERNEL_GPU__

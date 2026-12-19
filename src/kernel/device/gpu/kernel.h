@@ -10,14 +10,7 @@
 
 #include "kernel/sample/lcg.h"
 
-/* Include constant tables before entering Metal's context class scope (context_begin.h) */
 #include "kernel/tables.h"
-
-#ifdef __KERNEL_METAL__
-#  include "kernel/device/metal/context_begin.h"
-#elif defined(__KERNEL_ONEAPI__)
-#  include "kernel/device/oneapi/context_begin.h"
-#endif
 
 #include "kernel/device/gpu/work_stealing.h"
 
@@ -44,12 +37,6 @@
 
 #include "kernel/film/adaptive_sampling.h"
 #include "kernel/film/volume_guiding_denoise.h"
-
-#ifdef __KERNEL_METAL__
-#  include "kernel/device/metal/context_end.h"
-#elif defined(__KERNEL_ONEAPI__)
-#  include "kernel/device/oneapi/context_end.h"
-#endif
 
 #include "kernel/film/read.h"
 
@@ -147,14 +134,6 @@ ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS)
 }
 ccl_gpu_kernel_postfix
 
-#if !defined(__KERNEL_HIPRT__)
-
-/* Intersection kernels need access to the kernel handler for specialization constants to work
- * properly. */
-#  ifdef __KERNEL_ONEAPI__
-#    include "kernel/device/oneapi/context_intersect_begin.h"
-#  endif
-
 ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS)
     ccl_gpu_kernel_signature(integrator_intersect_closest,
                              const ccl_global int *path_index_array,
@@ -203,14 +182,14 @@ ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS)
                              const ccl_global int *path_index_array,
                              const int work_size)
 {
-#  ifdef __VOLUME__
+#ifdef __VOLUME__
   const int global_index = ccl_gpu_global_id_x();
 
   if (ccl_gpu_kernel_within_bounds(global_index, work_size)) {
     const int state = (path_index_array) ? path_index_array[global_index] : global_index;
     ccl_gpu_kernel_call(integrator_intersect_volume_stack(nullptr, state));
   }
-#  endif
+#endif
 }
 ccl_gpu_kernel_postfix
 
@@ -233,22 +212,16 @@ ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS)
                              const ccl_global int *path_index_array,
                              const int work_size)
 {
-#  ifdef __MNEE__
+#ifdef __MNEE__
   const int global_index = ccl_gpu_global_id_x();
 
   if (ccl_gpu_kernel_within_bounds(global_index, work_size)) {
     const int state = (path_index_array) ? path_index_array[global_index] : global_index;
     ccl_gpu_kernel_call(integrator_intersect_mnee(nullptr, state));
   }
-#  endif
+#endif
 }
 ccl_gpu_kernel_postfix
-
-#  ifdef __KERNEL_ONEAPI__
-#    include "kernel/device/oneapi/context_intersect_end.h"
-#  endif
-
-#endif
 
 ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS)
     ccl_gpu_kernel_signature(integrator_shade_background,
@@ -325,17 +298,8 @@ ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS)
 }
 ccl_gpu_kernel_postfix
 
-#if defined(__KERNEL_METAL_APPLE__) && defined(__KERNEL_METALRT__)
-constant int __dummy_constant [[function_constant(Kernel_DummyConstant)]];
-#endif
-
-#if !defined(__KERNEL_HIPRT__)
-
 /* Kernels using intersections need access to the kernel handler for specialization constants to
  * work properly. */
-#  ifdef __KERNEL_ONEAPI__
-#    include "kernel/device/oneapi/context_intersect_begin.h"
-#  endif
 
 ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS)
     ccl_gpu_kernel_signature(integrator_shade_surface_raytrace,
@@ -348,24 +312,10 @@ ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS)
   if (ccl_gpu_kernel_within_bounds(global_index, work_size)) {
     const int state = (path_index_array) ? path_index_array[global_index] : global_index;
 
-#  if defined(__KERNEL_METAL_APPLE__) && defined(__KERNEL_METALRT__)
-    KernelGlobals kg = nullptr;
-    /* Workaround Ambient Occlusion and Bevel nodes not working with Metal.
-     * Dummy offset should not affect result, but somehow fixes bug! */
-    kg += __dummy_constant;
-    ccl_gpu_kernel_call(integrator_shade_surface_raytrace(kg, state, render_buffer));
-#  else
     ccl_gpu_kernel_call(integrator_shade_surface_raytrace(nullptr, state, render_buffer));
-#  endif
   }
 }
 ccl_gpu_kernel_postfix
-
-#  ifdef __KERNEL_ONEAPI__
-#    include "kernel/device/oneapi/context_intersect_end.h"
-#  endif
-
-#endif
 
 ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS)
     ccl_gpu_kernel_signature(integrator_shade_volume,
@@ -510,17 +460,6 @@ ccl_gpu_kernel_threads(GPU_PARALLEL_SORTED_INDEX_DEFAULT_BLOCK_SIZE)
 }
 ccl_gpu_kernel_postfix
 
-/* oneAPI Verizon needs the local_mem accessor in the arguments. */
-#ifdef __KERNEL_ONEAPI__
-ccl_gpu_kernel_threads(GPU_PARALLEL_SORT_BLOCK_SIZE)
-    ccl_gpu_kernel_signature(integrator_sort_bucket_pass,
-                             const int num_states,
-                             const int partition_size,
-                             const int num_states_limit,
-                             ccl_global int *indices,
-                             const int kernel_index,
-                             sycl::local_accessor<int> &local_mem)
-#else
 ccl_gpu_kernel_threads(GPU_PARALLEL_SORT_BLOCK_SIZE)
     ccl_gpu_kernel_signature(integrator_sort_bucket_pass,
                              const int num_states,
@@ -528,7 +467,6 @@ ccl_gpu_kernel_threads(GPU_PARALLEL_SORT_BLOCK_SIZE)
                              const int num_states_limit,
                              ccl_global int *indices,
                              const int kernel_index)
-#endif
 {
   ccl_global ushort *d_queued_kernel = (ccl_global ushort *)
                                            kernel_integrator_state.path.queued_kernel;
@@ -536,13 +474,6 @@ ccl_gpu_kernel_threads(GPU_PARALLEL_SORT_BLOCK_SIZE)
                                            kernel_integrator_state.path.shader_sort_key;
   ccl_global int *key_offsets = (ccl_global int *)
                                     kernel_integrator_state.sort_partition_key_offsets;
-
-#ifdef __KERNEL_ONEAPI__
-  /* There is no difference here between different access decorations, as we are requesting
-   * a raw pointer immediately, so the simplest decoration option is used (no decoration). */
-  ccl_gpu_shared int *threadgroup_array =
-      local_mem.get_multi_ptr<sycl::access::decorated::no>().get();
-#endif
 
   gpu_parallel_sort_bucket_pass(num_states,
                                 partition_size,
@@ -554,17 +485,6 @@ ccl_gpu_kernel_threads(GPU_PARALLEL_SORT_BLOCK_SIZE)
 }
 ccl_gpu_kernel_postfix
 
-/* oneAPI version needs the local_mem accessor in the arguments. */
-#ifdef __KERNEL_ONEAPI__
-ccl_gpu_kernel_threads(GPU_PARALLEL_SORT_BLOCK_SIZE)
-    ccl_gpu_kernel_signature(integrator_sort_write_pass,
-                             const int num_states,
-                             const int partition_size,
-                             const int num_states_limit,
-                             ccl_global int *indices,
-                             const int kernel_index,
-                             sycl::local_accessor<int> &local_mem)
-#else
 ccl_gpu_kernel_threads(GPU_PARALLEL_SORT_BLOCK_SIZE)
     ccl_gpu_kernel_signature(integrator_sort_write_pass,
                              const int num_states,
@@ -572,7 +492,6 @@ ccl_gpu_kernel_threads(GPU_PARALLEL_SORT_BLOCK_SIZE)
                              const int num_states_limit,
                              ccl_global int *indices,
                              const int kernel_index)
-#endif
 
 {
   ccl_global ushort *d_queued_kernel = (ccl_global ushort *)
@@ -581,13 +500,6 @@ ccl_gpu_kernel_threads(GPU_PARALLEL_SORT_BLOCK_SIZE)
                                            kernel_integrator_state.path.shader_sort_key;
   ccl_global int *key_offsets = (ccl_global int *)
                                     kernel_integrator_state.sort_partition_key_offsets;
-
-#ifdef __KERNEL_ONEAPI__
-  /* There is no difference here between different access decorations, as we are requesting
-   * a raw pointer immediately, so the simplest decoration option is used (no decoration). */
-  ccl_gpu_shared int *threadgroup_array =
-      local_mem.get_multi_ptr<sycl::access::decorated::no>().get();
-#endif
 
   gpu_parallel_sort_write_pass(num_states,
                                partition_size,
@@ -705,20 +617,11 @@ ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS)
         nullptr, render_buffer, sx + x, sy + y, threshold, reset, offset, stride));
   }
 
-#ifdef __KERNEL_ONEAPI__
-  const sycl::nd_item<1> &item_id = sycl::ext::oneapi::this_work_item::get_nd_item<1>();
-  const uint num_active_pixels_in_warp = sycl::inclusive_scan_over_group(
-      item_id.get_sub_group(), static_cast<uint>(!converged), std::plus<>());
-  if (lane_id == item_id.get_sub_group().get_local_range()[0] - 1) {
-    atomic_fetch_and_add_uint32(num_active_pixels, num_active_pixels_in_warp);
-  }
-#else
   /* NOTE: All threads specified in the mask must execute the intrinsic. */
   const auto num_active_pixels_mask = ccl_gpu_ballot(!converged);
   if (lane_id == 0) {
     atomic_fetch_and_add_uint32(num_active_pixels, popcount(num_active_pixels_mask));
   }
-#endif
 }
 ccl_gpu_kernel_postfix
 
@@ -789,44 +692,12 @@ ccl_device_inline void kernel_gpu_film_convert_half_write(ccl_global uchar4 *rgb
                                                           const half4 half_pixel)
 {
   /* Work around HIP issue with half float display, see #92972. */
-#ifdef __KERNEL_HIP__
-  ccl_global half *out = ((ccl_global half *)rgba) + (rgba_offset + y * rgba_stride + x) * 4;
-  out[0] = half_pixel.x;
-  out[1] = half_pixel.y;
-  out[2] = half_pixel.z;
-  out[3] = half_pixel.w;
-#else
   ccl_global half4 *out = ((ccl_global half4 *)rgba) + rgba_offset + y * rgba_stride + x;
   *out = half_pixel;
-#endif
 }
 
-#ifdef __KERNEL_METAL__
-
-/* Fetch into a local variable on Metal - there is minimal overhead. Templating the
- * film_get_pass_pixel_... functions works on MSL, but not on other compilers. */
-#  define FILM_GET_PASS_PIXEL_F32(variant, input_channel_count) \
-    float local_pixel[4]; \
-    film_get_pass_pixel_##variant(&kfilm_convert, buffer, local_pixel); \
-    if (input_channel_count >= 1) { \
-      pixel[0] = local_pixel[0]; \
-    } \
-    if (input_channel_count >= 2) { \
-      pixel[1] = local_pixel[1]; \
-    } \
-    if (input_channel_count >= 3) { \
-      pixel[2] = local_pixel[2]; \
-    } \
-    if (input_channel_count >= 4) { \
-      pixel[3] = local_pixel[3]; \
-    }
-
-#else
-
-#  define FILM_GET_PASS_PIXEL_F32(variant, input_channel_count) \
-    film_get_pass_pixel_##variant(&kfilm_convert, buffer, pixel);
-
-#endif
+#define FILM_GET_PASS_PIXEL_F32(variant, input_channel_count) \
+  film_get_pass_pixel_##variant(&kfilm_convert, buffer, pixel);
 
 #define KERNEL_FILM_CONVERT_VARIANT(variant, input_channel_count) \
   ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS) \
@@ -1048,28 +919,6 @@ ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS)
                              const int pass_denoised,
                              const int num_components)
 {
-#ifdef __KERNEL_CUDA__
-  const int work_index = ccl_gpu_global_id_x();
-  const int y = work_index / width;
-  const int x = work_index - y * width;
-
-  if (x >= width || y >= height) {
-    return;
-  }
-
-  const uint64_t render_pixel_index = offset + (x + full_x) + (y + full_y) * stride;
-  ccl_global float *buffer = render_buffer + render_pixel_index * pass_stride;
-
-  ccl_global float *denoised_pixel = buffer + pass_denoised;
-
-  float4 color_value;
-  color_value.x = denoised_pixel[0];
-  color_value.y = denoised_pixel[1];
-  color_value.z = denoised_pixel[2];
-  color_value.w = num_components > 3 ? denoised_pixel[3] : 1.0f;
-
-  surf2Dwrite(color_value, color_surface, x * sizeof(float4), y);
-#endif
 }
 ccl_gpu_kernel_postfix
 
@@ -1179,102 +1028,6 @@ ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS)
                              const int height,
                              const int num_samples)
 {
-#ifdef __KERNEL_CUDA__
-  const int work_index = ccl_gpu_global_id_x();
-  const int y = work_index / width;
-  const int x = work_index - y * width;
-
-  if (x >= width || y >= height) {
-    return;
-  }
-
-  const uint64_t render_pixel_index = render_offset + (x + full_x) + (y + full_y) * render_stride;
-  const ccl_global float *buffer = render_buffer + render_pixel_index * render_pass_stride;
-
-  float pixel_scale;
-  if (render_pass_sample_count == PASS_UNUSED) {
-    pixel_scale = 1.0f / num_samples;
-  }
-  else {
-    pixel_scale = 1.0f / __float_as_uint(buffer[render_pass_sample_count]);
-  }
-
-  /* Depth pass. */
-  if (render_pass_depth != PASS_UNUSED) {
-    const ccl_global float *depth_in = buffer + render_pass_depth;
-
-    const float depth_value = depth_in[0] * pixel_scale;
-
-    surf2Dwrite(depth_value, depth_surface, x * sizeof(float), y);
-  }
-
-  /* Diffuse albedo pass. */
-  if (render_pass_albedo != PASS_UNUSED) {
-    const ccl_global float *albedo_in = buffer + render_pass_albedo;
-
-    float4 albedo_value;
-    albedo_value.x = albedo_in[0] * pixel_scale;
-    albedo_value.y = albedo_in[1] * pixel_scale;
-    albedo_value.z = albedo_in[2] * pixel_scale;
-    albedo_value.w = 1.0;
-
-    /* Tonemap the albedo with simple reinhard operator. */
-    albedo_value.x = clamp(albedo_value.x / (1.0f + albedo_value.x), 0.0f, 1.0f);
-    albedo_value.y = clamp(albedo_value.y / (1.0f + albedo_value.y), 0.0f, 1.0f);
-    albedo_value.z = clamp(albedo_value.z / (1.0f + albedo_value.z), 0.0f, 1.0f);
-
-    surf2Dwrite(albedo_value, albedo_surface, x * sizeof(float4), y);
-  }
-
-  /* Specular albedo pass. */
-  if (render_pass_specular_albedo != PASS_UNUSED) {
-    const ccl_global float *albedo_in = buffer + render_pass_specular_albedo;
-
-    float4 specular_albedo_value;
-    specular_albedo_value.x = albedo_in[0] * pixel_scale;
-    specular_albedo_value.y = albedo_in[1] * pixel_scale;
-    specular_albedo_value.z = albedo_in[2] * pixel_scale;
-    specular_albedo_value.w = 1.0;
-
-    surf2Dwrite(specular_albedo_value, specular_albedo_surface, x * sizeof(float4), y);
-  }
-
-  /* Normal and roughness pass. */
-  if (render_pass_normal != PASS_UNUSED && render_pass_roughness != PASS_UNUSED) {
-    const ccl_global float *normal_in = buffer + render_pass_normal;
-    const ccl_global float *roughness_in = buffer + render_pass_roughness;
-
-    float4 normal_roughness_value;
-    normal_roughness_value.x = normal_in[0] * pixel_scale;
-    normal_roughness_value.y = normal_in[1] * pixel_scale;
-    normal_roughness_value.z = normal_in[2] * pixel_scale;
-    normal_roughness_value.w = roughness_in[0] * pixel_scale;
-
-    surf2Dwrite(normal_roughness_value, normal_roughness_surface, x * sizeof(float4), y);
-  }
-
-  /* Motion pass. */
-  if (render_pass_motion != PASS_UNUSED) {
-    const ccl_global float *motion_in = buffer + render_pass_motion;
-
-    float2 motion_value;
-    motion_value.x = motion_in[0] * pixel_scale;
-    motion_value.y = motion_in[1] * pixel_scale;
-
-    surf2Dwrite(motion_value, motion_surface, x * sizeof(float2), y);
-  }
-
-  /* Specular motion pass. */
-  if (render_pass_specular_motion != PASS_UNUSED) {
-    const ccl_global float *motion_in = buffer + render_pass_specular_motion;
-
-    float2 motion_value;
-    motion_value.x = motion_in[0] * pixel_scale;
-    motion_value.y = motion_in[1] * pixel_scale;
-
-    surf2Dwrite(motion_value, specular_motion_surface, x * sizeof(float2), y);
-  }
-#endif
 }
 ccl_gpu_kernel_postfix
 
@@ -1375,45 +1128,6 @@ ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS)
                              const int num_components,
                              const float upscale_factor)
 {
-#ifdef __KERNEL_CUDA__
-  const int work_index = ccl_gpu_global_id_x();
-  const int y = work_index / width;
-  const int x = work_index - y * width;
-
-  if (x >= width || y >= height) {
-    return;
-  }
-
-  const uint64_t render_pixel_index = offset + (x + full_x) + (y + full_y) * stride;
-  ccl_global float *buffer = render_buffer + render_pixel_index * pass_stride;
-
-  float pixel_scale;
-  if (pass_sample_count == PASS_UNUSED) {
-    pixel_scale = num_samples;
-  }
-  else if (upscale_factor == 1.0f) {
-    pixel_scale = __float_as_uint(buffer[pass_sample_count]);
-  }
-
-  ccl_global float *denoised_pixel = buffer + pass_denoised;
-
-  float4 color_value;
-  surf2Dread(&color_value, color_surface, x * sizeof(float4), y);
-
-  denoised_pixel[0] = color_value.x;
-  denoised_pixel[1] = color_value.y;
-  denoised_pixel[2] = color_value.z;
-  if (num_components > 3) {
-    /* Convert alpha back to transparency. */
-    denoised_pixel[3] = 1.0f - color_value.w;
-  }
-
-  if (pass_sample_count == PASS_UNUSED || upscale_factor == 1.0f) {
-    for (int c = 0; c < 4 && c < num_components; c++) {
-      denoised_pixel[c] *= pixel_scale;
-    }
-  }
-#endif
 }
 ccl_gpu_kernel_postfix
 
@@ -1469,20 +1183,11 @@ ccl_gpu_kernel(GPU_KERNEL_BLOCK_NUM_THREADS, GPU_KERNEL_MAX_REGISTERS)
     can_split = ccl_gpu_kernel_call(kernel_shadow_catcher_path_can_split(state));
   }
 
-#ifdef __KERNEL_ONEAPI__
-  const sycl::nd_item<1> &item_id = sycl::ext::oneapi::this_work_item::get_nd_item<1>();
-  const uint num_possible_splits_in_warp = sycl::inclusive_scan_over_group(
-      item_id.get_sub_group(), static_cast<uint>(can_split), std::plus<>());
-  if (lane_id == item_id.get_sub_group().get_local_range()[0] - 1) {
-    atomic_fetch_and_add_uint32(num_possible_splits, num_possible_splits_in_warp);
-  }
-#else
   /* NOTE: All threads specified in the mask must execute the intrinsic. */
   const auto can_split_mask = ccl_gpu_ballot(can_split);
   if (lane_id == 0) {
     atomic_fetch_and_add_uint32(num_possible_splits, popcount(can_split_mask));
   }
-#endif
 }
 ccl_gpu_kernel_postfix
 

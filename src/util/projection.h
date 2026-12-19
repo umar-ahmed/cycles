@@ -59,9 +59,7 @@ struct PerspectiveMotionTransform {
 
 CCL_NAMESPACE_END
 
-#if !defined(__KERNEL_METAL__)
-#  include "util/projection_inverse.h"
-#endif
+#include "util/projection_inverse.h"
 
 CCL_NAMESPACE_BEGIN
 
@@ -203,7 +201,6 @@ ccl_device_inline ProjectionTransform projection_transpose(const ProjectionTrans
   return t;
 }
 
-#if !defined(__KERNEL_METAL__)
 ccl_device_inline ProjectionTransform projection_inverse(const ProjectionTransform tfm)
 {
   ProjectionTransform tfmR = projection_identity();
@@ -235,7 +232,6 @@ ccl_device_inline ProjectionTransform operator*(const ProjectionTransform a,
 
   return t;
 }
-#endif
 
 #ifndef __KERNEL_GPU__
 

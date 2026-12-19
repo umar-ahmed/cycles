@@ -28,10 +28,6 @@ class BVHEmbree : public BVH {
              const bool rtc_device_is_sycl_ = false);
   void refit(Progress &progress);
 
-#  if defined(WITH_EMBREE_GPU) && RTC_VERSION >= 40302
-  RTCError offload_scenes_to_gpu(const vector<RTCScene> &scenes);
-#  endif
-
   const char *get_error_string(RTCError error_code);
 
   RTCScene scene;

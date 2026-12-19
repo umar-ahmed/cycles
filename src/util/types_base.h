@@ -4,9 +4,7 @@
 
 #pragma once
 
-#if !defined(__KERNEL_METAL__)
-#  include <cstdlib>
-#endif
+#include <cstdlib>
 
 /* Standard Integer Types */
 
@@ -82,24 +80,20 @@ ccl_device_inline bool is_power_of_two(const size_t x)
 
 CCL_NAMESPACE_END
 
-/* Device side printf only tested on CUDA, may work on more GPU devices. */
-#if !defined(__KERNEL_GPU__) || defined(__KERNEL_CUDA__)
+/* Device side printf is only supported on the CPU. */
+#ifndef __KERNEL_GPU__
 #  define __KERNEL_PRINTF__
 #endif
 
-#if defined __METAL_PRINTF__
-#  define print_float(label, a) metal::os_log_default.log_debug(label ": %.8f", a)
-#else
 ccl_device_inline void print_float(const ccl_private char *label, const float a)
 {
-#  ifdef __KERNEL_PRINTF__
+#ifdef __KERNEL_PRINTF__
   printf("%s: %.8f\n", label, (double)a);
-#  endif
-}
 #endif
+}
 
-/* Most GPU APIs matching native vector types, so we only need to implement them for
- * CPU and oneAPI. */
-#if defined(__KERNEL_GPU__) && !defined(__KERNEL_ONEAPI__)
+/* Most GPU APIs have matching native vector types, so we only need to implement them for
+ * the CPU. */
+#ifdef __KERNEL_GPU__
 #  define __KERNEL_NATIVE_VECTOR_TYPES__
 #endif

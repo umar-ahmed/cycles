@@ -39,33 +39,32 @@ ccl_device_inline int4 cast(const float4 a)
 #endif
 }
 
-#if !defined(__KERNEL_METAL__)
 ccl_device_inline float4 operator-(const float4 &a)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   const __m128 mask = _mm_castsi128_ps(_mm_set1_epi32(0x80000000));
   return float4(_mm_xor_ps(a.m128, mask));
-#  else
+#else
   return make_float4(-a.x, -a.y, -a.z, -a.w);
-#  endif
+#endif
 }
 
 ccl_device_inline float4 operator*(const float4 a, const float4 b)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return float4(_mm_mul_ps(a.m128, b.m128));
-#  else
+#else
   return make_float4(a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w);
-#  endif
+#endif
 }
 
 ccl_device_inline float4 operator*(const float4 a, const float f)
 {
-#  if defined(__KERNEL_SSE__)
+#if defined(__KERNEL_SSE__)
   return a * make_float4(f);
-#  else
+#else
   return make_float4(a.x * f, a.y * f, a.z * f, a.w * f);
-#  endif
+#endif
 }
 
 ccl_device_inline float4 operator*(float f, const float4 a)
@@ -75,11 +74,11 @@ ccl_device_inline float4 operator*(float f, const float4 a)
 
 ccl_device_inline float4 operator/(const float f, const float4 a)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return float4(_mm_div_ps(_mm_set1_ps(f), a.m128));
-#  else
+#else
   return make_float4(f / a.x, f / a.y, f / a.z, f / a.w);
-#  endif
+#endif
 }
 
 ccl_device_inline float4 operator/(const float4 a, const float f)
@@ -89,20 +88,20 @@ ccl_device_inline float4 operator/(const float4 a, const float f)
 
 ccl_device_inline float4 operator/(const float4 a, const float4 b)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return float4(_mm_div_ps(a.m128, b.m128));
-#  else
+#else
   return make_float4(a.x / b.x, a.y / b.y, a.z / b.z, a.w / b.w);
-#  endif
+#endif
 }
 
 ccl_device_inline float4 operator+(const float4 a, const float4 b)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return float4(_mm_add_ps(a.m128, b.m128));
-#  else
+#else
   return make_float4(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w);
-#  endif
+#endif
 }
 
 ccl_device_inline float4 operator+(const float4 a, const float f)
@@ -112,11 +111,11 @@ ccl_device_inline float4 operator+(const float4 a, const float f)
 
 ccl_device_inline float4 operator-(const float4 a, const float4 b)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return float4(_mm_sub_ps(a.m128, b.m128));
-#  else
+#else
   return make_float4(a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w);
-#  endif
+#endif
 }
 
 ccl_device_inline float4 operator-(const float4 a, const float f)
@@ -156,84 +155,83 @@ ccl_device_inline float4 operator/=(float4 &a, const float f)
 
 ccl_device_inline int4 operator<(const float4 a, const float4 b)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return int4(_mm_castps_si128(_mm_cmplt_ps(a.m128, b.m128)));
-#  else
+#else
   return make_int4(a.x < b.x, a.y < b.y, a.z < b.z, a.w < b.w);
-#  endif
+#endif
 }
 
 ccl_device_inline int4 operator>=(const float4 a, const float4 b)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return int4(_mm_castps_si128(_mm_cmpge_ps(a.m128, b.m128)));
-#  else
+#else
   return make_int4(a.x >= b.x, a.y >= b.y, a.z >= b.z, a.w >= b.w);
-#  endif
+#endif
 }
 
 ccl_device_inline int4 operator>(const float4 a, const float4 b)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return int4(_mm_castps_si128(_mm_cmpgt_ps(a.m128, b.m128)));
-#  else
+#else
   return make_int4(a.x > b.x, a.y > b.y, a.z > b.z, a.w > b.w);
-#  endif
+#endif
 }
 
 ccl_device_inline int4 operator<=(const float4 a, const float4 b)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return int4(_mm_castps_si128(_mm_cmple_ps(a.m128, b.m128)));
-#  else
+#else
   return make_int4(a.x <= b.x, a.y <= b.y, a.z <= b.z, a.w <= b.w);
-#  endif
+#endif
 }
 
 ccl_device_inline bool operator==(const float4 a, const float4 b)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return (_mm_movemask_ps(_mm_cmpeq_ps(a.m128, b.m128)) & 15) == 15;
-#  else
+#else
   return (a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w);
-#  endif
+#endif
 }
 
 ccl_device_inline float4 operator^(const float4 a, const float4 b)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return float4(_mm_xor_ps(a.m128, b.m128));
-#  else
+#else
   return make_float4(__uint_as_float(__float_as_uint(a.x) ^ __float_as_uint(b.x)),
                      __uint_as_float(__float_as_uint(a.y) ^ __float_as_uint(b.y)),
                      __uint_as_float(__float_as_uint(a.z) ^ __float_as_uint(b.z)),
                      __uint_as_float(__float_as_uint(a.w) ^ __float_as_uint(b.w)));
-#  endif
+#endif
 }
 
 ccl_device_inline float4 min(const float4 a, const float4 b)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return float4(_mm_min_ps(a.m128, b.m128));
-#  else
+#else
   return make_float4(min(a.x, b.x), min(a.y, b.y), min(a.z, b.z), min(a.w, b.w));
-#  endif
+#endif
 }
 
 ccl_device_inline float4 max(const float4 a, const float4 b)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return float4(_mm_max_ps(a.m128, b.m128));
-#  else
+#else
   return make_float4(max(a.x, b.x), max(a.y, b.y), max(a.z, b.z), max(a.w, b.w));
-#  endif
+#endif
 }
 
 ccl_device_inline float4 clamp(const float4 a, const float4 mn, const float4 mx)
 {
   return min(max(a, mn), mx);
 }
-#endif /* !__KERNEL_METAL__ */
 
 ccl_device_inline float4 madd(const float4 a, const float4 b, const float4 c)
 {
@@ -387,21 +385,19 @@ ccl_device_inline float reduce_max(const float4 a)
 #endif
 }
 
-#if !defined(__KERNEL_METAL__)
 ccl_device_inline float dot(const float4 a, const float4 b)
 {
-#  if defined(__KERNEL_SSE42__) && defined(__KERNEL_SSE__)
-#    if defined(__KERNEL_NEON__)
+#if defined(__KERNEL_SSE42__) && defined(__KERNEL_SSE__)
+#  if defined(__KERNEL_NEON__)
   const __m128 t = vmulq_f32(a, b);
   return vaddvq_f32(t);
-#    else
-  return _mm_cvtss_f32(_mm_dp_ps(a, b, 0xFF));
-#    endif
 #  else
-  return (a.x * b.x + a.y * b.y) + (a.z * b.z + a.w * b.w);
+  return _mm_cvtss_f32(_mm_dp_ps(a, b, 0xFF));
 #  endif
+#else
+  return (a.x * b.x + a.y * b.y) + (a.z * b.z + a.w * b.w);
+#endif
 }
-#endif /* !defined(__KERNEL_METAL__) */
 
 ccl_device_inline float len(const float4 a)
 {
@@ -418,7 +414,6 @@ ccl_device_inline float4 sqr(const float4 a)
   return a * a;
 }
 
-#if !defined(__KERNEL_METAL__)
 ccl_device_inline float distance(const float4 a, const float4 b)
 {
   return len(a - b);
@@ -426,30 +421,30 @@ ccl_device_inline float distance(const float4 a, const float4 b)
 
 ccl_device_inline float4 sqrt(const float4 a)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return float4(_mm_sqrt_ps(a.m128));
-#  else
+#else
   return make_float4(sqrtf(a.x), sqrtf(a.y), sqrtf(a.z), sqrtf(a.w));
-#  endif
+#endif
 }
 
 ccl_device_inline float4 cross(const float4 a, const float4 b)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return (shuffle<1, 2, 0, 0>(a) * shuffle<2, 0, 1, 0>(b)) -
          (shuffle<2, 0, 1, 0>(a) * shuffle<1, 2, 0, 0>(b));
-#  else
+#else
   return make_float4(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x, 0.0f);
-#  endif
+#endif
 }
 
 ccl_device_inline bool is_zero(const float4 a)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return a == zero_float4();
-#  else
+#else
   return (a.x == 0.0f && a.y == 0.0f && a.z == 0.0f && a.w == 0.0f);
-#  endif
+#endif
 }
 
 ccl_device_inline float average(const float4 a)
@@ -470,15 +465,15 @@ ccl_device_inline float4 safe_normalize(const float4 a)
 
 ccl_device_inline float4 fabs(const float4 a)
 {
-#  if defined(__KERNEL_SSE__)
-#    if defined(__KERNEL_NEON__)
+#if defined(__KERNEL_SSE__)
+#  if defined(__KERNEL_NEON__)
   return float4(vabsq_f32(a));
-#    else
-  return float4(_mm_and_ps(a.m128, _mm_castsi128_ps(_mm_set1_epi32(0x7fffffff))));
-#    endif
 #  else
-  return make_float4(fabsf(a.x), fabsf(a.y), fabsf(a.z), fabsf(a.w));
+  return float4(_mm_and_ps(a.m128, _mm_castsi128_ps(_mm_set1_epi32(0x7fffffff))));
 #  endif
+#else
+  return make_float4(fabsf(a.x), fabsf(a.y), fabsf(a.z), fabsf(a.w));
+#endif
 }
 
 /* The floating-point remainder of the division operation `a / b` calculated by this function is
@@ -487,47 +482,47 @@ ccl_device_inline float4 fabs(const float4 a)
  * The returned value has the same sign as `a` and is less than `b` in magnitude. */
 ccl_device_inline float4 fmod(const float4 a, const float b)
 {
-#  if defined(__KERNEL_NEON__)
+#if defined(__KERNEL_NEON__)
   /* Use native Neon instructions.
    * The logic is the same as the SSE code below, but on Apple M2 Ultra this seems to be faster.
    * Possibly due to some runtime checks in _mm_round_ps which do not get properly inlined. */
   const float32x4_t iquot = vrndq_f32(a / b);
   return float4(vsubq_f32(a, vmulq_f32(iquot, vdupq_n_f32(b))));
-#  elif defined(__KERNEL_SSE42__) && defined(__KERNEL_SSE__)
+#elif defined(__KERNEL_SSE42__) && defined(__KERNEL_SSE__)
   const __m128 iquot = _mm_round_ps(a / b, _MM_FROUND_TRUNC);
   return float4(_mm_sub_ps(a, _mm_mul_ps(iquot, _mm_set1_ps(b))));
-#  else
+#else
   return make_float4(fmodf(a.x, b), fmodf(a.y, b), fmodf(a.z, b), fmodf(a.w, b));
-#  endif
+#endif
 }
 
 ccl_device_inline float4 floor(const float4 a)
 {
-#  ifdef __KERNEL_SSE__
-#    if defined(__KERNEL_NEON__)
+#ifdef __KERNEL_SSE__
+#  if defined(__KERNEL_NEON__)
   return float4(vrndmq_f32(a));
-#    else
-  return float4(_mm_floor_ps(a));
-#    endif
 #  else
-  return make_float4(floorf(a.x), floorf(a.y), floorf(a.z), floorf(a.w));
+  return float4(_mm_floor_ps(a));
 #  endif
+#else
+  return make_float4(floorf(a.x), floorf(a.y), floorf(a.z), floorf(a.w));
+#endif
 }
 
 ccl_device_inline float4 floorfrac(const float4 x, ccl_private int4 *i)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   const float4 f = floor(x);
   *i = int4(_mm_cvttps_epi32(f.m128));
   return x - f;
-#  else
+#else
   float4 r;
   r.x = floorfrac(x.x, &i->x);
   r.y = floorfrac(x.y, &i->y);
   r.z = floorfrac(x.z, &i->z);
   r.w = floorfrac(x.w, &i->w);
   return r;
-#  endif
+#endif
 }
 
 ccl_device_inline float4 saturate(const float4 a)
@@ -545,23 +540,15 @@ ccl_device_inline float4 log(const float4 v)
   return make_float4(logf(v.x), logf(v.y), logf(v.z), logf(v.z));
 }
 
-#endif /* !__KERNEL_METAL__ */
-
 ccl_device_inline bool isequal(const float4 a, const float4 b)
 {
-#if defined(__KERNEL_METAL__)
-  return all(a == b);
-#else
   return a == b;
-#endif
 }
 
 template<class MaskType>
 ccl_device_inline float4 select(const MaskType mask, const float4 a, const float4 b)
 {
-#if defined(__KERNEL_METAL__)
-  return metal::select(b, a, bool4(mask));
-#elif defined(__KERNEL_SSE__)
+#if defined(__KERNEL_SSE__)
 #  ifdef __KERNEL_SSE42__
   return float4(_mm_blendv_ps(b.m128, a.m128, _mm_castsi128_ps(mask.m128)));
 #  else
@@ -640,28 +627,26 @@ ccl_device_inline float4 interp(float4 a, float4 b, float t)
   return a + t * (b - a);
 }
 
-#if !defined(__KERNEL_METAL__) && !defined(__KERNEL_ONEAPI__)
 /* Int/Float conversion */
 ccl_device_inline int4 __float4_as_int4(const float4 f)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return int4(_mm_castps_si128(f.m128));
-#  else
+#else
   return make_int4(
       __float_as_int(f.x), __float_as_int(f.y), __float_as_int(f.z), __float_as_int(f.w));
-#  endif
+#endif
 }
 
 ccl_device_inline float4 __int4_as_float4(const int4 i)
 {
-#  ifdef __KERNEL_SSE__
+#ifdef __KERNEL_SSE__
   return float4(_mm_castsi128_ps(i.m128));
-#  else
+#else
   return make_float4(
       __int_as_float(i.x), __int_as_float(i.y), __int_as_float(i.z), __int_as_float(i.w));
-#  endif
+#endif
 }
-#endif /* !defined(__KERNEL_METAL__) && !defined(__KERNEL_ONEAPI__) */
 
 ccl_device_inline void copy_v4_v4(ccl_private float *r, const float4 val)
 {

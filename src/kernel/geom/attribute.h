@@ -208,11 +208,7 @@ ccl_device_inline float3 attribute_data_interpolate_normals(KernelGlobals kg,
 #endif
 }
 
-#ifdef __KERNEL_METAL__
-template<typename U, typename V> using attribute_data_type_is_same = metal::is_same<U, V>;
-#else
 template<typename U, typename V> using attribute_data_type_is_same = std::is_same<U, V>;
-#endif
 
 template<typename T>
 ccl_device_inline void attribute_data_fetch_3(KernelGlobals kg,

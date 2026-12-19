@@ -12,12 +12,7 @@
 CCL_NAMESPACE_BEGIN
 
 #ifndef __KERNEL_NATIVE_VECTOR_TYPES__
-#  ifdef __KERNEL_ONEAPI__
-/* Define float3 as packed for oneAPI. */
-struct float3
-#  else
 struct ccl_try_align(16) float3
-#  endif
 {
 #  ifdef __KERNEL_GPU__
   /* Compact structure for GPU. */
@@ -122,20 +117,15 @@ ccl_device_inline float3 make_float3(const float3 a)
   return a;
 }
 
-#if defined __METAL_PRINTF__
-#  define print_float3(label, a) \
-    metal::os_log_default.log_debug(label ":  %.8f %.8f %.8f", (a).x, (a).y, (a).z)
-#else
 ccl_device_inline void print_float3(const ccl_private char *label, const float3 a)
 {
-#  ifdef __KERNEL_PRINTF__
+#ifdef __KERNEL_PRINTF__
   printf("%s: %.8f %.8f %.8f\n", label, (double)a.x, (double)a.y, (double)a.z);
-#  else
+#else
   (void)label;
   (void)a;
-#  endif
-}
 #endif
+}
 
 ccl_device_inline float2 make_float2(const float3 a)
 {
@@ -167,12 +157,6 @@ ccl_device_inline int3 make_int3(const float3 f)
  * Smaller float3 for storage. For math operations this must be converted to float3, so that on the
  * CPU SIMD instructions can be used. */
 
-#if defined(__KERNEL_METAL__)
-/* Metal has native packed_float3. */
-#elif defined(__KERNEL_CUDA__) || defined(__KERNEL_HIP__) || defined(__KERNEL_ONEAPI__)
-/* CUDA, HIP and oneAPI float3 are already packed. */
-using packed_float3 = float3;
-#else
 struct packed_float3 {
   ccl_device_inline_method packed_float3() = default;
 
@@ -193,7 +177,6 @@ struct packed_float3 {
 
   float x, y, z;
 };
-#endif
 
 static_assert(sizeof(packed_float3) == 12, "packed_float3 expected to be exactly 12 bytes");
 

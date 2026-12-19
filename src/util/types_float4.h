@@ -119,26 +119,18 @@ ccl_device_inline int4 make_int4(const float4 f)
 #endif
 }
 
-#if defined __METAL_PRINTF__
-#  define print_float4(label, a) \
-    metal::os_log_default.log_debug(label ": %.8f %.8f %.8f %.8f", (a).x, (a).y, (a).z, (a).w)
-#else
 ccl_device_inline void print_float4(const ccl_private char *label, const float4 a)
 {
-#  ifdef __KERNEL_PRINTF__
+#ifdef __KERNEL_PRINTF__
   printf("%s: %.8f %.8f %.8f %.8f\n", label, (double)a.x, (double)a.y, (double)a.z, (double)a.w);
-#  endif
-}
 #endif
+}
 
 /* Packed float4.
  *
  * float4 type with no alignment requirements.
  * It does not support any mathematical operations, only conversion to float4. */
 
-#if defined(__KERNEL_METAL__)
-/* Metal has native packed_float4. */
-#else
 struct packed_float4 {
   packed_float4() = default;
 
@@ -160,7 +152,6 @@ struct packed_float4 {
 
   float x, y, z, w;
 };
-#endif
 
 static_assert(alignof(packed_float4) == alignof(float),
               "packed_float4 expected to have the same alignment as float");

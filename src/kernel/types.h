@@ -8,8 +8,7 @@
 #  include "kernel/device/cpu/compat.h"
 #endif
 
-#if (!defined(__KERNEL_GPU__) || (defined(__KERNEL_ONEAPI__) && defined(WITH_EMBREE_GPU))) && \
-    defined(WITH_EMBREE)
+#if !defined(__KERNEL_GPU__) && defined(WITH_EMBREE)
 #  include <embree4/rtcore.h>
 #  include <embree4/rtcore_scene.h>
 #  define __EMBREE__
@@ -65,13 +64,7 @@ CCL_NAMESPACE_BEGIN
 #endif
 
 /* All ShaderData structs need to have the same alignment. */
-#ifdef __KERNEL_ONEAPI__
-/* On Intel GPUs, for large structs in private memory, an alignment of 64 gives the best
- * performance. */
-#  define SHADER_DATA_ALIGNMENT 64
-#else
-#  define SHADER_DATA_ALIGNMENT 16
-#endif
+#define SHADER_DATA_ALIGNMENT 16
 
 // NOLINTEND
 
@@ -1416,25 +1409,17 @@ struct ccl_align(16) KernelData {
 #include "kernel/data_template.h"
 
   /* Device specific BVH. */
-#ifdef __KERNEL_OPTIX__
-  OptixTraversableHandle device_bvh;
-#elif defined __KERNEL_METALRT__
-  metalrt_as_type device_bvh;
-#elif defined(__KERNEL_HIPRT__)
-  void *device_bvh;
-#else
-#  ifdef __EMBREE__
-#    if RTC_VERSION >= 40400
+#ifdef __EMBREE__
+#  if RTC_VERSION >= 40400
   RTCTraversable device_bvh;
-#    else
-  RTCScene device_bvh;
-#    endif
-#    ifndef __KERNEL_64_BIT__
-  int pad1;
-#    endif
 #  else
-  int device_bvh, pad1;
+  RTCScene device_bvh;
 #  endif
+#  ifndef __KERNEL_64_BIT__
+  int pad1;
+#  endif
+#else
+  int device_bvh, pad1;
 #endif
   int pad2, pad3;
 };

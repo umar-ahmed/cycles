@@ -61,33 +61,6 @@ struct FloatCompressedOnGPU {
     return *this;
   }
 
-#ifdef __KERNEL_METAL__
-  ccl_device_inline_method operator float() const ccl_private
-  {
-#  ifdef __KERNEL_GPU__
-    return half_to_float(v);
-#  else
-    return v;
-#  endif
-  }
-
-  ccl_device_inline_method ccl_private FloatCompressedOnGPU &operator=(const float a) ccl_private
-  {
-#  ifdef __KERNEL_GPU__
-    v = float_to_half(a);
-#  else
-    v = a;
-#  endif
-    return *this;
-  }
-
-  ccl_device_inline_method ccl_private FloatCompressedOnGPU &operator=(FloatCompressedOnGPU a)
-      ccl_private
-  {
-    v = a.v;
-    return *this;
-  }
-#endif
 };
 
 /* Spectrum stored in half precision. */
@@ -139,34 +112,6 @@ struct SpectrumCompressedOnGPU {
     return *this;
   }
 
-#ifdef __KERNEL_METAL__
-  ccl_device_inline_method operator Spectrum() const ccl_private
-  {
-#  ifdef __KERNEL_GPU__
-    return packed_half3_to_float3(v);
-#  else
-    return v;
-#  endif
-  }
-
-  ccl_device_inline_method ccl_private SpectrumCompressedOnGPU &operator=(const Spectrum a)
-      ccl_private
-  {
-#  ifdef __KERNEL_GPU__
-    v = float3_to_packed_half3(a);
-#  else
-    v = a;
-#  endif
-    return *this;
-  }
-
-  ccl_device_inline_method ccl_private SpectrumCompressedOnGPU &operator=(
-      SpectrumCompressedOnGPU a) ccl_private
-  {
-    v = a.v;
-    return *this;
-  }
-#endif
 };
 
 /* Templates for determining GPU storage type and size from the host. */

@@ -25,7 +25,6 @@ ccl_device_template_spec float2 make_zero()
   return zero_float2();
 }
 
-#if !defined(__KERNEL_METAL__)
 ccl_device_inline float2 operator-(const float2 &a)
 {
   return make_float2(-a.x, -a.y);
@@ -132,7 +131,6 @@ ccl_device_inline float dot(const float2 a, const float2 b)
 {
   return a.x * b.x + a.y * b.y;
 }
-#endif
 
 ccl_device_inline float average(const float2 a)
 {
@@ -141,11 +139,7 @@ ccl_device_inline float average(const float2 a)
 
 ccl_device_inline bool isequal(const float2 a, const float2 b)
 {
-#if defined(__KERNEL_METAL__)
-  return all(a == b);
-#else
   return a == b;
-#endif
 }
 
 template<class MaskType>
@@ -191,7 +185,6 @@ ccl_device_inline float2 safe_normalize(const float2 a)
   return (t != 0.0f) ? a / t : a;
 }
 
-#if !defined(__KERNEL_METAL__)
 ccl_device_inline float distance(const float2 a, const float2 b)
 {
   return len(a - b);
@@ -252,8 +245,6 @@ ccl_device_inline float2 floor(const float2 a)
 {
   return make_float2(floorf(a.x), floorf(a.y));
 }
-
-#endif /* !__KERNEL_METAL__ */
 
 /* Consistent name for this would be pow, but HIP compiler crashes in name mangling. */
 ccl_device_inline float2 power(const float2 v, const float e)

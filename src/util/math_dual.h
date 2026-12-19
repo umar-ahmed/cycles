@@ -157,12 +157,7 @@ ccl_device_inline dual<T> chain_rule(const ccl_private dual<T> &u,
 template<class MaskType>
 ccl_device_inline dual3 select(const MaskType mask, const dual3 a, const dual3 b)
 {
-#if defined(__KERNEL_METAL__)
-  const bool3 mask_ = bool3(mask);
-  return {metal::select(b.val, a.val, mask_),
-          metal::select(b.dx, a.dx, mask_),
-          metal::select(b.dy, a.dy, mask_)};
-#elif defined(__KERNEL_SSE__)
+#if defined(__KERNEL_SSE__)
 #  ifdef __KERNEL_SSE42__
   const auto mask_ = _mm_castsi128_ps(mask.m128);
   return {float3(_mm_blendv_ps(b.val.m128, a.val.m128, mask_)),

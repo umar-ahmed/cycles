@@ -211,31 +211,6 @@ const char *BVHEmbree::get_error_string(RTCError error_code)
 #  endif
 }
 
-#  if defined(WITH_EMBREE_GPU) && RTC_VERSION >= 40302
-/* offload_scenes_to_gpu() uses rtcGetDeviceError() which also resets Embree error status,
- * we propagate its value so it doesn't get lost. */
-RTCError BVHEmbree::offload_scenes_to_gpu(const vector<RTCScene> &scenes)
-{
-  /* Having BVH on GPU is more performance-critical than texture data.
-   * In order to ensure good performance even when running out of GPU
-   * memory, we force BVH to migrate to GPU before allocating other textures
-   * that may not fit. */
-  for (const RTCScene &embree_scene : scenes) {
-    RTCSceneFlags scene_flags = rtcGetSceneFlags(embree_scene);
-    scene_flags = scene_flags | RTC_SCENE_FLAG_PREFETCH_USM_SHARED_ON_GPU;
-    rtcSetSceneFlags(embree_scene, scene_flags);
-    rtcCommitScene(embree_scene);
-    /* In case of any errors from Embree, we should stop
-     * the execution and propagate the error. */
-    RTCError error_code = rtcGetDeviceError(rtc_device);
-    if (error_code != RTC_ERROR_NONE) {
-      return error_code;
-    }
-  }
-  return RTC_ERROR_NONE;
-}
-#  endif
-
 void BVHEmbree::add_object(Object *ob, const int i)
 {
   Geometry *geom = ob->get_geometry();

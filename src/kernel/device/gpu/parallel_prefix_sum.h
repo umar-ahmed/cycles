@@ -19,7 +19,6 @@ __device__ void gpu_parallel_prefix_sum(const int global_id,
   int partition_end = num_values;
   int offset = 0;
 
-#ifndef __KERNEL_METAL__
   const ushort local_id = ccl_gpu_thread_idx_x;
   const ushort local_size = ccl_gpu_block_dim_x;
 
@@ -49,7 +48,6 @@ __device__ void gpu_parallel_prefix_sum(const int global_id,
     ccl_gpu_syncthreads();
   }
   else
-#endif
       if (global_id != 0)
   {
     return;

@@ -85,22 +85,9 @@ struct packed_float3x3 {
 };
 static_assert(sizeof(packed_float3x3) == 36, "packed_float3x3 expected to be exactly 36 bytes");
 
-#if defined __METAL_PRINTF__
-#  define print_float3x3(label, a) \
-    metal::os_log_default.log_debug(label ":\n%.8f %.8f %.8f\n%.8f %.8f %.8f\n%.8f %.8f %.8f", \
-                                    (a).x.x, \
-                                    (a).x.y, \
-                                    (a).x.z, \
-                                    (a).y.x, \
-                                    (a).y.y, \
-                                    (a).y.z, \
-                                    (a).z.x, \
-                                    (a).z.y, \
-                                    (a).z.z)
-#else
 ccl_device_inline void print_float3x3(const ccl_private char *label, const float3x3 a)
 {
-#  ifdef __KERNEL_PRINTF__
+#ifdef __KERNEL_PRINTF__
   printf("%s:\n%.8f %.8f %.8f\n%.8f %.8f %.8f\n%.8f %.8f %.8f\n",
          label,
          (double)a.x.x,
@@ -112,11 +99,10 @@ ccl_device_inline void print_float3x3(const ccl_private char *label, const float
          (double)a.z.x,
          (double)a.z.y,
          (double)a.z.z);
-#  else
+#else
   (void)label;
   (void)a;
-#  endif
-}
 #endif
+}
 
 CCL_NAMESPACE_END
