@@ -38,43 +38,12 @@ struct ThreadKernelGlobalsCPU;
 enum DeviceType {
   DEVICE_NONE = 0,
   DEVICE_CPU,
-  DEVICE_CUDA,
-  DEVICE_MULTI,
-  DEVICE_OPTIX,
-  DEVICE_HIP,
-  DEVICE_HIPRT,
-  DEVICE_METAL,
-  DEVICE_ONEAPI,
   DEVICE_DUMMY,
 };
 
-enum DeviceTypeMask {
-  DEVICE_MASK_CPU = (1 << DEVICE_CPU),
-  DEVICE_MASK_CUDA = (1 << DEVICE_CUDA),
-  DEVICE_MASK_OPTIX = (1 << DEVICE_OPTIX),
-  DEVICE_MASK_HIP = (1 << DEVICE_HIP),
-  DEVICE_MASK_METAL = (1 << DEVICE_METAL),
-  DEVICE_MASK_ONEAPI = (1 << DEVICE_ONEAPI),
-  DEVICE_MASK_ALL = ~0
-};
+enum DeviceTypeMask { DEVICE_MASK_CPU = (1 << DEVICE_CPU), DEVICE_MASK_ALL = ~0 };
 
 #define DEVICE_MASK(type) (DeviceTypeMask)(1 << type)
-
-enum KernelOptimizationLevel {
-  KERNEL_OPTIMIZATION_LEVEL_OFF = 0,
-  KERNEL_OPTIMIZATION_LEVEL_INTERSECT = 1,
-  KERNEL_OPTIMIZATION_LEVEL_FULL = 2,
-
-  KERNEL_OPTIMIZATION_NUM_LEVELS
-};
-
-enum MetalRTSetting {
-  METALRT_OFF = 0,
-  METALRT_ON = 1,
-  METALRT_AUTO = 2,
-
-  METALRT_NUM_SETTINGS
-};
 
 class DeviceInfo {
  public:
@@ -89,10 +58,8 @@ class DeviceInfo {
   bool has_osl = false;                 /* Support Open Shading Language. */
   bool has_guiding = false;             /* Support path guiding. */
   bool has_profiling = false;           /* Supports runtime collection of profiling info. */
-  bool has_peer_memory = false;         /* GPU has P2P access to memory of another GPU. */
   bool has_gpu_queue = false;           /* Device supports GPU queue. */
   bool use_hardware_raytracing = false; /* Use hardware instructions to accelerate ray tracing. */
-  bool use_metalrt_by_default = false;  /* Use MetalRT by default. */
   /* Indicate that device execution has been optimized by Blender or vendor developers.
    * For LTS versions, this helps communicate that newer versions may have better performance. */
   bool has_execution_optimization = true;
@@ -105,12 +72,8 @@ class DeviceInfo {
    * for example CUDA. */
   bool meets_driver_requirement = true;
 
-  KernelOptimizationLevel kernel_optimization_level =
-      KERNEL_OPTIMIZATION_LEVEL_FULL;         /* Optimization level applied to path tracing
-                                               * kernels (Metal only). */
   DenoiserTypeMask denoisers = DENOISER_NONE; /* Supported denoiser types. */
   int cpu_threads = 0;
-  vector<DeviceInfo> multi_devices;
   string error_msg;
 
   DeviceInfo() = default;
@@ -120,8 +83,7 @@ class DeviceInfo {
     /* Multiple Devices with the same ID would be very bad. */
     assert(id != info.id ||
            (type == info.type && num == info.num && description == info.description));
-    return id == info.id && use_hardware_raytracing == info.use_hardware_raytracing &&
-           kernel_optimization_level == info.kernel_optimization_level;
+    return id == info.id && use_hardware_raytracing == info.use_hardware_raytracing;
   }
   bool operator!=(const DeviceInfo &info) const
   {
@@ -130,22 +92,7 @@ class DeviceInfo {
 
   bool has_mnee() const
   {
-    if (!has_mnee_) {
-      return false;
-    }
-
-    /* Shadow caustics not supported on HIP without hardware ray-tracing, see #160089.
-     * This is a more complex condition that can't be determined in device_hip_info,
-     * so there is a helper for it here. */
-    if (type == DEVICE_HIP && !use_hardware_raytracing) {
-      return false;
-    }
-    for (const DeviceInfo &info : multi_devices) {
-      if (info.type == DEVICE_HIP && !info.use_hardware_raytracing) {
-        return false;
-      }
-    }
-    return true;
+    return has_mnee_;
   }
 };
 
@@ -349,9 +296,6 @@ class Device {
   static vector<DeviceInfo> available_devices(const uint device_type_mask = DEVICE_MASK_ALL);
   static DeviceInfo dummy_device(const string &error_msg = "");
   static string device_capabilities(const uint device_type_mask = DEVICE_MASK_ALL);
-  static DeviceInfo get_multi_device(const vector<DeviceInfo> &subdevices,
-                                     const int threads,
-                                     bool background);
 
   /* Tag devices lists for update. */
   static void tag_update();
@@ -360,7 +304,6 @@ class Device {
 
  protected:
   /* Memory allocation, only accessed through device_memory. */
-  friend class MultiDevice;
   friend class DeviceServer;
   friend class device_memory;
 
@@ -379,12 +322,7 @@ class Device {
   /* Indicted whether device types and devices lists were initialized. */
   static bool need_types_update, need_devices_update;
   static thread_mutex device_mutex;
-  static vector<DeviceInfo> &cuda_devices();
-  static vector<DeviceInfo> &optix_devices();
   static vector<DeviceInfo> &cpu_devices();
-  static vector<DeviceInfo> &hip_devices();
-  static vector<DeviceInfo> &metal_devices();
-  static vector<DeviceInfo> &oneapi_devices();
   static uint devices_initialized_mask;
 };
 

@@ -8,19 +8,9 @@
 #include "bvh/bvh.h"
 
 #include "bvh/bvh2.h"
-#include "bvh/multi.h"
 
 #ifdef WITH_EMBREE
 #  include "bvh/embree.h"
-#endif
-#ifdef WITH_HIPRT
-#  include "bvh/hiprt.h"
-#endif
-#ifdef WITH_METAL
-#  include "bvh/metal.h"
-#endif
-#ifdef WITH_OPTIX
-#  include "bvh/optix.h"
 #endif
 
 #include "util/log.h"
@@ -38,23 +28,6 @@ const char *bvh_layout_name(BVHLayout layout)
       return "BVH2";
     case BVH_LAYOUT_EMBREE:
       return "EMBREE";
-    case BVH_LAYOUT_OPTIX:
-      return "OPTIX";
-    case BVH_LAYOUT_METAL:
-      return "METAL";
-    case BVH_LAYOUT_HIPRT:
-      return "HIPRT";
-    case BVH_LAYOUT_EMBREEGPU:
-      return "EMBREEGPU";
-    case BVH_LAYOUT_MULTI_OPTIX:
-    case BVH_LAYOUT_MULTI_METAL:
-    case BVH_LAYOUT_MULTI_HIPRT:
-    case BVH_LAYOUT_MULTI_EMBREEGPU:
-    case BVH_LAYOUT_MULTI_OPTIX_EMBREE:
-    case BVH_LAYOUT_MULTI_METAL_EMBREE:
-    case BVH_LAYOUT_MULTI_HIPRT_EMBREE:
-    case BVH_LAYOUT_MULTI_EMBREEGPU_EMBREE:
-      return "MULTI";
     case BVH_LAYOUT_ALL:
       return "ALL";
   }
@@ -97,48 +70,17 @@ BVH::BVH(const BVHParams &params_,
 unique_ptr<BVH> BVH::create(const BVHParams &params,
                             const vector<Geometry *> &geometry,
                             const vector<Object *> &objects,
-                            Device *device)
+                            Device * /*device*/)
 {
   switch (params.bvh_layout) {
     case BVH_LAYOUT_BVH2:
       return make_unique<BVH2>(params, geometry, objects);
     case BVH_LAYOUT_EMBREE:
-    case BVH_LAYOUT_EMBREEGPU:
 #ifdef WITH_EMBREE
       return make_unique<BVHEmbree>(params, geometry, objects);
 #else
       break;
 #endif
-    case BVH_LAYOUT_OPTIX:
-#ifdef WITH_OPTIX
-      return make_unique<BVHOptiX>(params, geometry, objects, device);
-#else
-      (void)device;
-      break;
-#endif
-    case BVH_LAYOUT_METAL:
-#ifdef WITH_METAL
-      return bvh_metal_create(params, geometry, objects, device);
-#else
-      (void)device;
-      break;
-#endif
-    case BVH_LAYOUT_HIPRT:
-#ifdef WITH_HIPRT
-      return make_unique<BVHHIPRT>(params, geometry, objects, device);
-#else
-      (void)device;
-      break;
-#endif
-    case BVH_LAYOUT_MULTI_OPTIX:
-    case BVH_LAYOUT_MULTI_METAL:
-    case BVH_LAYOUT_MULTI_HIPRT:
-    case BVH_LAYOUT_MULTI_EMBREEGPU:
-    case BVH_LAYOUT_MULTI_OPTIX_EMBREE:
-    case BVH_LAYOUT_MULTI_METAL_EMBREE:
-    case BVH_LAYOUT_MULTI_HIPRT_EMBREE:
-    case BVH_LAYOUT_MULTI_EMBREEGPU_EMBREE:
-      return make_unique<BVHMulti>(params, geometry, objects);
     case BVH_LAYOUT_NONE:
     case BVH_LAYOUT_ALL:
       break;

@@ -12,12 +12,9 @@ set(INC_SYS
 set(SRC
   adaptive_sampling.cpp
   denoiser.cpp
-  denoiser_dlss.cpp
   denoiser_gpu.cpp
   denoiser_oidn.cpp
   denoiser_oidn_base.cpp
-  denoiser_oidn_gpu.cpp
-  denoiser_optix.cpp
   path_trace.cpp
   tile.cpp
   pass_accessor.cpp
@@ -37,12 +34,9 @@ set(SRC
 set(SRC_HEADERS
   adaptive_sampling.h
   denoiser.h
-  denoiser_dlss.h
   denoiser_gpu.h
   denoiser_oidn.h
   denoiser_oidn_base.h
-  denoiser_oidn_gpu.h
-  denoiser_optix.h
   guiding.h
   path_trace.h
   tile.h
@@ -71,12 +65,6 @@ set(LIB
   PRIVATE bf::dependencies::optional::openimagedenoise
   PRIVATE bf::dependencies::optional::openpgl
 )
-
-if(WITH_DLSS)
-  list(APPEND INC_SYS
-    ${DLSS_INCLUDE_DIR}
-  )
-endif()
 
 include_directories(${INC})
 include_directories(SYSTEM ${INC_SYS})

@@ -90,7 +90,12 @@ endif()
 # -----------------------------------------------------------------------------
 # Configure OpenColorIO
 
-add_library(bf::dependencies::opencolorio ALIAS OpenColorIO::OpenColorIO)
+add_library(bf_deps_optional_opencolorio INTERFACE)
+add_library(bf::dependencies::optional::opencolorio ALIAS bf_deps_optional_opencolorio)
+
+if(WITH_CYCLES_OPENCOLORIO)
+  target_link_libraries(bf_deps_optional_opencolorio INTERFACE OpenColorIO::OpenColorIO)
+endif()
 
 # -----------------------------------------------------------------------------
 # Configure Zlib
@@ -123,18 +128,6 @@ target_link_libraries(bf_deps_freetype INTERFACE ${FREETYPE_LIBRARIES} ${BROTLI_
 # Configure OpenImageIO
 
 add_library(bf::dependencies::openimageio ALIAS OpenImageIO::OpenImageIO)
-
-# -----------------------------------------------------------------------------
-# Configure USD
-
-add_library(bf_deps_optional_usd INTERFACE)
-add_library(bf::dependencies::optional::usd ALIAS bf_deps_optional_usd)
-
-if(WITH_USD)
-  target_compile_definitions(bf_deps_optional_usd INTERFACE WITH_USD)
-  target_include_directories(bf_deps_optional_usd SYSTEM INTERFACE ${USD_INCLUDE_DIRS})
-  target_link_libraries(bf_deps_optional_usd INTERFACE ${USD_LIBRARIES})
-endif()
 
 # -----------------------------------------------------------------------------
 # Configure Alembic
@@ -188,23 +181,6 @@ if(WITH_CODEC_FFMPEG)
   target_compile_definitions(bf_deps_optional_ffmpeg INTERFACE WITH_FFMPEG)
   target_include_directories(bf_deps_optional_ffmpeg SYSTEM INTERFACE ${FFMPEG_INCLUDE_DIRS})
   target_link_libraries(bf_deps_optional_ffmpeg INTERFACE ${FFMPEG_LIBRARIES})
-endif()
-
-# -----------------------------------------------------------------------------
-# Configure Python
-
-add_library(bf_deps_optional_python INTERFACE)
-add_library(bf::dependencies::optional::python ALIAS bf_deps_optional_python)
-
-if(WITH_PYTHON)
-  target_compile_definitions(bf_deps_optional_python INTERFACE WITH_PYTHON)
-  target_include_directories(bf_deps_optional_python SYSTEM INTERFACE ${PYTHON_INCLUDE_DIR})
-  target_link_libraries(bf_deps_optional_python INTERFACE ${PYTHON_LINKFLAGS})
-  if(WITH_PYTHON_MODULE)
-    target_compile_definitions(bf_deps_optional_python INTERFACE WITH_PYTHON_MODULE)
-  else()
-    target_link_libraries(bf_deps_optional_python INTERFACE ${PYTHON_LIBRARIES})
-  endif()
 endif()
 
 # -----------------------------------------------------------------------------

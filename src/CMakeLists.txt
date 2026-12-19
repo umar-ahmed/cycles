@@ -224,65 +224,6 @@ if(WITH_CYCLES_OSL)
   add_definitions(-DWITH_OSL)
 endif()
 
-if(WITH_CYCLES_DEVICE_CUDA OR WITH_CYCLES_DEVICE_OPTIX)
-  add_definitions(-DWITH_CUDA)
-
-  if(WITH_CUDA_DYNLOAD)
-    include_directories(
-      ../../extern/cuew/include
-    )
-    add_definitions(-DWITH_CUDA_DYNLOAD)
-  else()
-    include_directories(
-      SYSTEM
-      ${CUDA_TOOLKIT_INCLUDE}
-    )
-  endif()
-endif()
-
-if(WITH_CYCLES_DEVICE_HIP)
-  add_definitions(-DWITH_HIP)
-
-  if(WITH_CYCLES_DEVICE_HIPRT)
-    include_directories(
-      ${HIPRT_INCLUDE_DIRS}
-    )
-    add_definitions(-DWITH_HIPRT)
-  endif()
-
-  if(WITH_HIP_DYNLOAD)
-    include_directories(
-      ../../extern/hipew/include
-    )
-    add_definitions(-DWITH_HIP_DYNLOAD)
-  endif()
-endif()
-
-if(WITH_CYCLES_DEVICE_OPTIX)
-  find_package(OptiX 8.0.0)
-
-  if(OPTIX_FOUND)
-    add_definitions(-DWITH_OPTIX)
-    include_directories(
-      SYSTEM
-      ${OPTIX_INCLUDE_DIR}
-    )
-  else()
-    set_and_warn_library_found("OptiX" OPTIX_FOUND WITH_CYCLES_DEVICE_OPTIX)
-  endif()
-endif()
-
-if(WITH_CYCLES_DEVICE_METAL)
-  add_definitions(-DWITH_METAL)
-endif()
-
-if(WITH_CYCLES_DEVICE_ONEAPI)
-  add_definitions(-DWITH_ONEAPI)
-  if(WITH_CYCLES_ONEAPI_SOFTWARE_TEXTURING)
-    add_definitions(-DWITH_CYCLES_ONEAPI_SOFTWARE_TEXTURING)
-  endif()
-endif()
-
 if(WITH_EMBREE)
   add_definitions(-DWITH_EMBREE)
   if(WITH_CYCLES_DEVICE_ONEAPI AND EMBREE_SYCL_SUPPORT)
@@ -314,15 +255,6 @@ if(WITH_OPENIMAGEDENOISE)
   add_definitions(-DWITH_OPENIMAGEDENOISE)
 endif()
 
-if(WITH_DLSS)
-  find_package(DLSS)
-  if(DLSS_FOUND)
-    add_definitions(-DWITH_DLSS)
-  else()
-    set_and_warn_library_found("DLSS" DLSS_FOUND WITH_DLSS)
-  endif()
-endif()
-
 if(WITH_OPENVDB)
   add_definitions(-DWITH_OPENVDB)
 endif()
@@ -335,7 +267,9 @@ if(WITH_OPENSUBDIV)
   add_definitions(-DWITH_OPENSUBDIV)
 endif()
 
-add_definitions(-DWITH_OCIO)
+if(WITH_CYCLES_OPENCOLORIO)
+  add_definitions(-DWITH_OCIO)
+endif()
 
 if(WITH_CYCLES_PATH_GUIDING)
   add_definitions(-DWITH_PATH_GUIDING)
@@ -377,17 +311,6 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_C_COMPILER_ID MATCHES "Clang")
   unset(_has_no_error_unused_macros)
 endif()
 
-if(WITH_USD)
-  add_definitions(-DWITH_USD)
-endif()
-
-if(WITH_CYCLES_HYDRA_RENDER_DELEGATE AND (NOT WITH_USD))
-  set_and_warn_library_found("USD" WITH_USD WITH_CYCLES_HYDRA_RENDER_DELEGATE)
-endif()
-if(WITH_CYCLES_HYDRA_RENDER_DELEGATE AND (NOT WITH_BLENDER) AND (NOT WITH_CYCLES_STANDALONE))
-  set(CYCLES_INSTALL_PATH ${CYCLES_INSTALL_PATH}/hdCycles/resources)
-endif()
-
 # Subdirectories
 
 if(WITH_CYCLES_BLENDER)
@@ -410,10 +333,6 @@ add_subdirectory(util)
 # TODO(sergey): Make this to work with standalone repository.
 if(WITH_GTESTS)
   add_subdirectory(test)
-endif()
-
-if(WITH_CYCLES_HYDRA_RENDER_DELEGATE OR (WITH_CYCLES_STANDALONE AND WITH_USD))
-  add_subdirectory(hydra)
 endif()
 
 if(NOT WITH_BLENDER)

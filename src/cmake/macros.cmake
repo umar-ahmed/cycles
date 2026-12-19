@@ -94,7 +94,7 @@ function(cycles_external_libraries_append libraries)
     bf::dependencies::pthreads
     bf::dependencies::zlib
     bf::dependencies::optional::embree
-    bf::dependencies::opencolorio
+    bf::dependencies::optional::opencolorio
     bf::dependencies::openexr
     bf::dependencies::optional::openimagedenoise
     bf::dependencies::optional::openpgl
@@ -102,7 +102,6 @@ function(cycles_external_libraries_append libraries)
     bf::dependencies::optional::openvdb
     bf::dependencies::optional::osl
     bf::dependencies::optional::pugixml
-    bf::dependencies::optional::python
     ${CMAKE_DL_LIBS}
     ${PLATFORM_LINKLIBS}
   )
@@ -110,9 +109,6 @@ function(cycles_external_libraries_append libraries)
   # Platform-specific frameworks and libraries.
   if(APPLE)
     list(APPEND ${libraries} "-framework Foundation")
-    if(WITH_USD)
-      list(APPEND ${libraries} "-framework CoreVideo -framework Cocoa -framework OpenGL")
-    endif()
     # OpenColorIO
     list(APPEND ${libraries} "-framework IOKit")
     list(APPEND ${libraries} "-framework Carbon")
@@ -120,10 +116,6 @@ function(cycles_external_libraries_append libraries)
       if("${CMAKE_OSX_ARCHITECTURES}" STREQUAL "arm64")
         list(APPEND ${libraries} "-framework Accelerate")
       endif()
-    endif()
-  elseif(WIN32)
-    if(WITH_USD)
-      list(APPEND ${libraries} "opengl32")
     endif()
   endif()
   if(UNIX AND NOT APPLE)
@@ -136,7 +128,6 @@ function(cycles_external_libraries_append libraries)
     ${ZLIB_LIBRARIES}
     ${CMAKE_DL_LIBS}
   )
-  list(APPEND ${libraries} bf::dependencies::optional::python)
 
   if(DEFINED PTHREADS_LIBRARIES)
     list(APPEND ${libraries}
@@ -147,23 +138,6 @@ function(cycles_external_libraries_append libraries)
   list(APPEND ${libraries}
     ${PLATFORM_LINKLIBS}
   )
-
-  # GPU backends.
-  if(WITH_CYCLES_DEVICE_CUDA OR WITH_CYCLES_DEVICE_OPTIX)
-    if(WITH_CUDA_DYNLOAD)
-      list(APPEND ${libraries} extern_cuew)
-    else()
-      list(APPEND ${libraries} ${CUDA_CUDA_LIBRARY})
-    endif()
-  endif()
-
-  if(WITH_CYCLES_DEVICE_HIP AND WITH_HIP_DYNLOAD)
-    list(APPEND ${libraries} extern_hipew)
-  endif()
-
-  if(WITH_CYCLES_DEVICE_ONEAPI AND WITH_EMBREE  AND EMBREE_SYCL_SUPPORT)
-    list(APPEND ${libraries} ${SYCL_LIBRARIES})
-  endif()
 
   # Compatibility libraries.
   if(UNIX AND NOT APPLE)

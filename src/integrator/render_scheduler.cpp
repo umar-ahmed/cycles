@@ -46,10 +46,6 @@ bool RenderScheduler::is_background() const
 void RenderScheduler::set_denoiser_params(const DenoiseParams &params)
 {
   denoiser_params_ = params;
-
-  if (is_denoiser_interactive()) {
-    state_.resolution_divider = pixel_size_;
-  }
 }
 
 bool RenderScheduler::is_denoiser_gpu_used() const
@@ -357,10 +353,6 @@ RenderWork RenderScheduler::get_render_work()
   if (denoiser_params_.use) {
     render_work.resolution_divider *= denoiser_params_.upscale_factor;
   }
-  if (is_denoiser_interactive()) {
-    state_.num_rendered_samples = 0;
-  }
-
   render_work.path_trace.start_sample = get_start_sample_to_path_trace();
   render_work.path_trace.num_samples = get_num_samples_to_path_trace();
   render_work.path_trace.sample_offset = get_sample_offset();
@@ -976,7 +968,7 @@ int RenderScheduler::get_num_samples_to_path_trace() const
                                 min(num_samples_to_occupy, max_num_samples_to_render));
   }
 
-  if (limit_samples_per_update_ && !is_denoiser_interactive()) {
+  if (limit_samples_per_update_) {
     num_samples_to_render = min(limit_samples_per_update_, num_samples_to_render);
   }
 
@@ -1061,10 +1053,6 @@ bool RenderScheduler::work_need_denoise(bool &delayed, bool &ready_to_display)
   }
 
   /* Viewport render. */
-
-  if (is_denoiser_interactive()) {
-    return true;
-  }
 
   /* Navigation might render multiple samples at a lower resolution. Those are not to be counted as
    * final samples. */
@@ -1173,11 +1161,6 @@ bool RenderScheduler::work_need_rebalance()
 
 void RenderScheduler::update_start_resolution_divider()
 {
-  if (is_denoiser_interactive()) {
-    start_resolution_divider_ = 1;
-    return;
-  }
-
   if (default_start_resolution_divider_ == 0) {
     return;
   }
@@ -1257,11 +1240,6 @@ bool RenderScheduler::is_denoise_active_during_update() const
   }
 
   return true;
-}
-
-bool RenderScheduler::is_denoiser_interactive() const
-{
-  return denoiser_params_.use && denoiser_params_.type == DENOISER_DLSS;
 }
 
 bool RenderScheduler::work_is_usable_for_first_render_estimation(const RenderWork &render_work)

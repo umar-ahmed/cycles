@@ -107,9 +107,6 @@ class RenderScheduler {
   void set_denoiser_params(const DenoiseParams &params);
   bool is_denoiser_gpu_used() const;
 
-  /* Check whether a real-time denoiser like DLSS is active. */
-  bool is_denoiser_interactive() const;
-
   void set_adaptive_sampling(const AdaptiveSampling &adaptive_sampling);
   bool is_adaptive_sampling_used() const;
 

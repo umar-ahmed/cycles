@@ -433,34 +433,7 @@ endif()
 # Backend-specific rules.
 
 add_subdirectory(device/cpu)
-add_subdirectory(device/cuda)
-add_subdirectory(device/hip)
-add_subdirectory(device/hiprt)
-add_subdirectory(device/metal)
-add_subdirectory(device/oneapi)
-add_subdirectory(device/optix)
 
 target_link_libraries(cycles_kernel
   INTERFACE cycles_kernel_cpu
 )
-
-if(NOT WITH_CYCLES_PARALLEL_DEVICE_KERNEL_BUILD)
-  set(_cycles_prev_gpu_kernel_target "")
-  # Modifies in parent scope:
-  # - `_cycles_prev_gpu_kernel_target`: updated to current target for chaining.
-  function(cycles_add_gpu_kernel_dependencies GPU_KERNEL_TARGET)
-    if(TARGET ${GPU_KERNEL_TARGET})
-      if(_cycles_prev_gpu_kernel_target)
-        add_dependencies(${GPU_KERNEL_TARGET} ${_cycles_prev_gpu_kernel_target})
-      endif()
-      set(_cycles_prev_gpu_kernel_target ${GPU_KERNEL_TARGET} PARENT_SCOPE)
-    endif()
-  endfunction()
-
-  cycles_add_gpu_kernel_dependencies(cycles_kernel_cuda)
-  cycles_add_gpu_kernel_dependencies(cycles_kernel_optix)
-  cycles_add_gpu_kernel_dependencies(cycles_kernel_hip)
-  cycles_add_gpu_kernel_dependencies(cycles_kernel_hiprt)
-  cycles_add_gpu_kernel_dependencies(cycles_kernel_oneapi)
-  cycles_add_gpu_kernel_dependencies(cycles_kernel_cpu)
-endif()

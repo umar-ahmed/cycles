@@ -162,9 +162,7 @@ NODE_DEFINE(Integrator)
 
   static NodeEnum denoiser_type_enum;
   denoiser_type_enum.insert("none", DENOISER_NONE);
-  denoiser_type_enum.insert("optix", DENOISER_OPTIX);
   denoiser_type_enum.insert("openimagedenoise", DENOISER_OPENIMAGEDENOISE);
-  denoiser_type_enum.insert("dlss", DENOISER_DLSS);
 
   static NodeEnum denoiser_prefilter_enum;
   denoiser_prefilter_enum.insert("none", DENOISER_PREFILTER_NONE);
@@ -209,10 +207,6 @@ void Integrator::device_update(Device *device, DeviceScene *dscene, Scene *scene
       scene->update_stats->integrator.times.add_entry({"device_update", time});
     }
   });
-
-  if (use_denoise && denoiser_type == DENOISER_DLSS) {
-    use_pixel_jitter = true;
-  }
 
   KernelIntegrator *kintegrator = &dscene->data.integrator;
 
@@ -475,7 +469,7 @@ AdaptiveSampling Integrator::get_adaptive_sampling() const
   adaptive_sampling.use = use_adaptive_sampling;
 
   /* Disable sample count pass with upscaling. */
-  if (use_denoise && (denoiser_upscale_factor != 1.0f || denoiser_type == DENOISER_DLSS)) {
+  if (use_denoise && denoiser_upscale_factor != 1.0f) {
     adaptive_sampling.use = false;
   }
 

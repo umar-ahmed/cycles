@@ -779,23 +779,6 @@ void ObjectManager::device_update_prim_offsets(Device * /*device*/,
                                                DeviceScene *dscene,
                                                Scene *scene)
 {
-  /* Currently only OptiX and BVH2 do not require object_prim_offset (unless light trees are used).
-   * While it is possible to save some computation time here and device memory, the logic for it
-   * becomes tricky and fragile. */
-#if 0
-  if (!scene->integrator->get_use_light_tree()) {
-    const BVHLayoutMask layout_mask = device->get_bvh_layout_mask(dscene->data.kernel_features);
-    if (layout_mask != BVH_LAYOUT_METAL && layout_mask != BVH_LAYOUT_MULTI_METAL &&
-        layout_mask != BVH_LAYOUT_MULTI_METAL_EMBREE && layout_mask != BVH_LAYOUT_HIPRT &&
-        layout_mask != BVH_LAYOUT_MULTI_HIPRT && layout_mask != BVH_LAYOUT_MULTI_HIPRT_EMBREE)
-    {
-      return;
-    }
-  }
-#endif
-
-  /* On MetalRT, primitive / curve segment offsets can't be baked at BVH build time. Intersection
-   * handlers need to apply the offset manually. */
   uint *object_prim_offset = dscene->object_prim_offset.alloc(scene->objects.size());
   for (Object *ob : scene->objects) {
     uint32_t prim_offset = 0;
