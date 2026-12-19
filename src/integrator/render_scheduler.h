@@ -501,8 +501,8 @@ class RenderScheduler {
    * down by a factor of 4. */
   int calculate_resolution_divider_for_time(const double desired_time, const double actual_time);
 
-  /* If the number of samples per rendering progression should be limited because of path guiding
-   * being activated or is still inside its training phase */
+  /* If the number of samples per rendering progression should be limited, for example to
+   * denoise volume scattering probability guiding buffers at power of two sample counts. */
   int limit_samples_per_update_ = 0;
 };
 

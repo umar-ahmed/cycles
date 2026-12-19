@@ -65,9 +65,6 @@ CCL_NAMESPACE_BEGIN
 /* MNEE. */
 #define KERNEL_FEATURE_MNEE (1ULL << 24ULL)
 
-/* Path guiding. */
-#define KERNEL_FEATURE_PATH_GUIDING (1ULL << 25ULL)
-
 /* Light and shadow linking. */
 #define KERNEL_FEATURE_LIGHT_LINKING (1ULL << 28ULL)
 #define KERNEL_FEATURE_SHADOW_LINKING (1ULL << 29ULL)
@@ -150,9 +147,6 @@ CCL_NAMESPACE_BEGIN
 /* Device specific features */
 
 #ifndef __KERNEL_GPU__
-#  if defined(WITH_PATH_GUIDING)
-#    define __PATH_GUIDING__
-#  endif
 #  define __VOLUME_RECORD_ALL__
 #endif /* !__KERNEL_GPU__ */
 
@@ -188,9 +182,6 @@ CCL_NAMESPACE_BEGIN
 #  endif
 #  if !(__KERNEL_FEATURES__ & KERNEL_FEATURE_MNEE)
 #    undef __MNEE__
-#  endif
-#  if !(__KERNEL_FEATURES__ & KERNEL_FEATURE_PATH_GUIDING)
-#    undef __PATH_GUIDING__
 #  endif
 #  if !(__KERNEL_FEATURES__ & KERNEL_FEATURE_NODE_PRINCIPLED_HAIR)
 #    undef __PRINCIPLED_HAIR__

@@ -243,17 +243,6 @@ if(WITH_VULKAN_BACKEND)
 endif()
 
 # -----------------------------------------------------------------------------
-# Configure OpenPGL
-
-add_library(bf_deps_optional_openpgl INTERFACE)
-add_library(bf::dependencies::optional::openpgl ALIAS bf_deps_optional_openpgl)
-
-if(WITH_CYCLES_PATH_GUIDING)
-  target_include_directories(bf_deps_optional_openpgl SYSTEM INTERFACE ${OPENPGL_INCLUDE_DIR})
-  target_link_libraries(bf_deps_optional_openpgl INTERFACE ${OPENPGL_LIBRARIES})
-endif()
-
-# -----------------------------------------------------------------------------
 # Configure NanoVDB
 
 add_library(bf_deps_optional_nanovdb INTERFACE)

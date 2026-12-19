@@ -37,7 +37,6 @@ set(SRC_HEADERS
   denoiser_gpu.h
   denoiser_oidn.h
   denoiser_oidn_base.h
-  guiding.h
   path_trace.h
   tile.h
   pass_accessor.h
@@ -63,7 +62,6 @@ set(LIB
 
   PUBLIC cycles_util
   PRIVATE bf::dependencies::optional::openimagedenoise
-  PRIVATE bf::dependencies::optional::openpgl
 )
 
 include_directories(${INC})

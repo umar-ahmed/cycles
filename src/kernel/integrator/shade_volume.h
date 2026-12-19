@@ -9,7 +9,6 @@
 #include "kernel/film/denoising_passes.h"
 #include "kernel/film/light_passes.h"
 
-#include "kernel/integrator/guiding.h"
 #include "kernel/integrator/intersect_closest.h"
 #include "kernel/integrator/path_state.h"
 #include "kernel/integrator/shadow_linking.h"
@@ -44,9 +43,6 @@ struct VolumeIntegrateResult {
   Spectrum direct_throughput;
   float direct_t;
   ShaderVolumePhases direct_phases;
-#  if defined(__PATH_GUIDING__)
-  VolumeSampleMethod direct_sample_method;
-#  endif
 
   /* Throughput and offset for indirect light scattering. */
   bool indirect_scatter;
@@ -1473,10 +1469,6 @@ ccl_device void volume_integrate_step_scattering(
   if (sd->runtime_flag & SR_EMISSION) {
     /* Emission = inv_sigma * (L_e + sigma_n * (inv_sigma * (L_e + sigma_n * ···))). */
     vstate.emission += result.indirect_throughput * coeff.emission;
-    if (!result.indirect_scatter) {
-      /* Record emission until scatter position. */
-      guiding_record_volume_emission(kg, state, coeff.emission);
-    }
   }
 
   if (reduce_add(coeff.sigma_s) == 0.0f) {
@@ -1659,9 +1651,6 @@ ccl_device_inline void volume_integrate_result_init(
         ray, equiangular_coeffs, vstate.rscatter, &vstate.equiangular_pdf);
   }
 
-#  if defined(__PATH_GUIDING__)
-  result.direct_sample_method = vstate.direct_sample_method;
-#  endif
 }
 
 /* Compute guided volume scatter probability and the majorant scale needed for achieving the
@@ -1747,7 +1736,6 @@ ccl_device_forceinline void volume_integrate_homogeneous(KernelGlobals kg,
   if (sd->runtime_flag & SR_EMISSION) {
     const Spectrum emission = volume_emission_integrate(&coeff, sd->runtime_flag, ray_length);
     vstate.emission = throughput * emission;
-    guiding_record_volume_emission(kg, state, emission);
   }
 
   /* Transmittance of the complete ray segment. */
@@ -2354,9 +2342,6 @@ ccl_device_forceinline void volume_integrate_ray_marching(
     result.direct_t = volume_equiangular_sample(
         ray, equiangular_coeffs, vstate.rscatter, &vstate.equiangular_pdf);
   }
-#  if defined(__PATH_GUIDING__)
-  result.direct_sample_method = vstate.direct_sample_method;
-#  endif
 
 #  ifdef __DENOISING_FEATURES__
   const bool write_denoising_features = (INTEGRATOR_STATE(state, path, flag) &
@@ -2384,7 +2369,6 @@ ccl_device_forceinline void volume_integrate_ray_marching(
         if (!result.indirect_scatter) {
           const Spectrum emission = volume_emission_integrate(&coeff, runtime_flag, dt);
           accum_emission += result.indirect_throughput * emission;
-          guiding_record_volume_emission(kg, state, emission);
         }
       }
 
@@ -2445,9 +2429,6 @@ ccl_device_forceinline void integrate_volume_direct_light(
     const ccl_private RNGState *ccl_restrict rng_state,
     const float3 P,
     const ccl_private ShaderVolumePhases *ccl_restrict phases,
-#  if defined(__PATH_GUIDING__)
-    const ccl_private Spectrum unlit_throughput,
-#  endif
     const ccl_private Spectrum throughput,
     ccl_private LightSample &ccl_restrict ls)
 {
@@ -2588,15 +2569,6 @@ ccl_device_forceinline void integrate_volume_direct_light(
   /* Write Light-group, +1 as light-group is int but we need to encode into a uint8_t. */
   INTEGRATOR_STATE_WRITE(shadow_state, shadow_path, lightgroup) = ls.group + 1;
 
-#  if defined(__PATH_GUIDING__)
-  if ((kernel_data.kernel_features & KERNEL_FEATURE_PATH_GUIDING)) {
-    INTEGRATOR_STATE_WRITE(shadow_state, shadow_path, unlit_throughput) = unlit_throughput;
-    INTEGRATOR_STATE_WRITE(shadow_state, shadow_path, path_segment) = INTEGRATOR_STATE(
-        state, guiding, path_segment);
-    INTEGRATOR_STATE(shadow_state, shadow_path, guiding_light_linking_mis_weight) = 0.0f;
-  }
-#  endif
-
   integrator_state_copy_volume_stack_to_shadow(kg, shadow_state, state);
 }
 
@@ -2623,30 +2595,6 @@ ccl_device_forceinline bool integrate_volume_phase_scatter(
   float sampled_roughness = 1.0f;
   int label;
 
-#  if defined(__PATH_GUIDING__) && PATH_GUIDING_LEVEL >= 4
-  if (kernel_data.integrator.use_guiding &&
-      (kernel_data.kernel_features & KERNEL_FEATURE_PATH_GUIDING))
-  {
-    label = volume_shader_phase_guided_sample(kg,
-                                              state,
-                                              sd,
-                                              phases,
-                                              svc,
-                                              rand_phase,
-                                              &phase_eval,
-                                              &phase_wo,
-                                              &phase_pdf,
-                                              &unguided_phase_pdf,
-                                              &sampled_roughness);
-
-    if (phase_pdf == 0.0f || bsdf_eval_is_zero(&phase_eval)) {
-      return false;
-    }
-
-    INTEGRATOR_STATE_WRITE(state, path, unguided_throughput) *= phase_pdf / unguided_phase_pdf;
-  }
-  else
-#  endif
   {
     label = volume_shader_phase_sample(
         sd, phases, svc, rand_phase, &phase_eval, &phase_wo, &phase_pdf, &sampled_roughness);
@@ -2678,10 +2626,6 @@ ccl_device_forceinline bool integrate_volume_phase_scatter(
   INTEGRATOR_STATE_WRITE(state, isect, object) = sd->object;
 
   const Spectrum phase_weight = bsdf_eval_sum(&phase_eval) / phase_pdf;
-
-  /* Add phase function sampling data to the path segment. */
-  guiding_record_volume_bounce(
-      kg, state, phase_weight, phase_pdf, normalize(phase_wo), sampled_roughness);
 
   /* Update throughput. */
   const Spectrum throughput = INTEGRATOR_STATE(state, path, throughput);
@@ -2721,15 +2665,6 @@ volume_integrate_event(KernelGlobals kg,
                        ccl_private LightSample &ls,
                        ccl_private VolumeIntegrateResult &result)
 {
-#  if defined(__PATH_GUIDING__) && PATH_GUIDING_LEVEL >= 1
-  /* The current path throughput which is used later to calculate per-segment throughput. */
-  const float3 initial_throughput = INTEGRATOR_STATE(state, path, throughput);
-  /* The path throughput used to calculate the throughput for direct light. */
-  float3 unlit_throughput = initial_throughput;
-  /* If a new path segment is generated at the direct scatter position. */
-  bool guiding_generated_new_segment = false;
-  float rand_phase_guiding = 0.5f;
-#  endif
 
   /* Perform path termination. The intersect_closest will have already marked this path
    * to be terminated. That will shading evaluating to leave out any scattering closures,
@@ -2747,48 +2682,6 @@ volume_integrate_event(KernelGlobals kg,
   if (result.direct_scatter) {
     const float3 direct_P = ray->P + result.direct_t * ray->D;
 
-#  if defined(__PATH_GUIDING__)
-    if (kernel_data.integrator.use_guiding) {
-#    if PATH_GUIDING_LEVEL >= 1
-      if (result.indirect_scatter && result.direct_t == result.indirect_t) {
-        /* If the direct and indirect distances are the same the path will continue at the
-         * position of the direct event and we generate a new path segment at this position. */
-        const float3 transmittance_weight = spectrum_to_rgb(
-            safe_divide_color(result.indirect_throughput, initial_throughput));
-        guiding_record_volume_transmission(kg, state, transmittance_weight);
-        guiding_record_volume_segment(kg, state, direct_P, sd->wi);
-        guiding_generated_new_segment = true;
-        unlit_throughput = result.indirect_throughput / continuation_probability;
-        rand_phase_guiding = path_state_rng_1D(kg, rng_state, PRNG_VOLUME_PHASE_GUIDING_DISTANCE);
-      }
-      else {
-        /* If the direct scattering event is not at the same distance as the indirect one, the
-         * direct light event will contribute to the out-scattered contribution of the current path
-         * segment and not to the incoming radiance from the segment direction. We therefore need
-         * to adjust the unlit_throughput to include the scattering at the previous path vertex.
-         */
-        float3 scatterEval = one_float3();
-        if (INTEGRATOR_STATE(state, guiding, path_segment)) {
-          const pgl_vec3f scatteringWeight =
-              INTEGRATOR_STATE(state, guiding, path_segment)->scatteringWeight;
-          scatterEval = make_float3(scatteringWeight.x, scatteringWeight.y, scatteringWeight.z);
-          unlit_throughput = safe_divide(unlit_throughput, scatterEval);
-        }
-        unlit_throughput *= continuation_probability;
-        rand_phase_guiding = path_state_rng_1D(
-            kg, rng_state, PRNG_VOLUME_PHASE_GUIDING_EQUIANGULAR);
-      }
-#    endif
-#    if PATH_GUIDING_LEVEL >= 4
-      if ((kernel_data.kernel_features & KERNEL_FEATURE_PATH_GUIDING)) {
-        /* Initialize the guiding distribution at the direct scattering event position. */
-        volume_shader_prepare_guiding(
-            kg, state, rand_phase_guiding, direct_P, ray->D, &result.direct_phases);
-      }
-#    endif
-    }
-#  endif
-
     result.direct_throughput /= continuation_probability;
     integrate_volume_direct_light(kg,
                                   state,
@@ -2796,9 +2689,6 @@ volume_integrate_event(KernelGlobals kg,
                                   rng_state,
                                   direct_P,
                                   &result.direct_phases,
-#  if defined(__PATH_GUIDING__)
-                                  unlit_throughput,
-#  endif
                                   result.direct_throughput,
                                   ls);
   }
@@ -2808,13 +2698,6 @@ volume_integrate_event(KernelGlobals kg,
    * Only divide throughput by continuation_probability if we scatter. For the attenuation
    * case the next surface will already do this division. */
   if (result.indirect_scatter) {
-#  if defined(__PATH_GUIDING__) && PATH_GUIDING_LEVEL >= 1
-    if (!guiding_generated_new_segment) {
-      const float3 transmittance_weight = spectrum_to_rgb(
-          safe_divide_color(result.indirect_throughput, initial_throughput));
-      guiding_record_volume_transmission(kg, state, transmittance_weight);
-    }
-#  endif
     result.indirect_throughput /= continuation_probability;
   }
   INTEGRATOR_STATE_WRITE(state, path, throughput) = result.indirect_throughput;
@@ -2822,36 +2705,11 @@ volume_integrate_event(KernelGlobals kg,
   if (result.indirect_scatter) {
     sd->P = ray->P + result.indirect_t * ray->D;
 
-#  if defined(__PATH_GUIDING__)
-    if ((kernel_data.kernel_features & KERNEL_FEATURE_PATH_GUIDING)) {
-#    if PATH_GUIDING_LEVEL >= 1
-      if (!guiding_generated_new_segment) {
-        guiding_record_volume_segment(kg, state, sd->P, sd->wi);
-      }
-#    endif
-#    if PATH_GUIDING_LEVEL >= 4
-      /* If the direct and indirect event do not have the same distance the guiding
-       * distribution needs to be initialized at the indirect scattering position. */
-      if (!result.direct_scatter || result.direct_t != result.indirect_t) {
-        rand_phase_guiding = path_state_rng_1D(kg, rng_state, PRNG_VOLUME_PHASE_GUIDING_DISTANCE);
-        volume_shader_prepare_guiding(
-            kg, state, rand_phase_guiding, sd->P, ray->D, &result.indirect_phases);
-      }
-#    endif
-    }
-#  endif
-
     if (integrate_volume_phase_scatter(kg, state, sd, ray, rng_state, &result.indirect_phases)) {
       return VOLUME_PATH_SCATTERED;
     }
     return VOLUME_PATH_MISSED;
   }
-#  if defined(__PATH_GUIDING__)
-  /* No guiding if we don't scatter. */
-  if ((kernel_data.kernel_features & KERNEL_FEATURE_PATH_GUIDING)) {
-    INTEGRATOR_STATE_WRITE(state, guiding, use_volume_guiding) = false;
-  }
-#  endif
   return VOLUME_PATH_ATTENUATED;
 }
 

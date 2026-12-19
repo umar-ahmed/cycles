@@ -16,7 +16,6 @@
 #include "kernel/geom/motion_triangle.h"
 #include "kernel/geom/triangle.h"
 
-#include "kernel/integrator/guiding.h"
 #include "kernel/integrator/shadow_linking.h"
 #include "kernel/integrator/subsurface.h"
 #include "kernel/integrator/volume_stack.h"
@@ -154,7 +153,6 @@ ccl_device_forceinline void integrate_surface_emission(KernelGlobals kg,
   const float mis_weight = light_sample_mis_weight_forward_surface(
       kg, state, path_visibility, path_flag, sd);
 
-  guiding_record_surface_emission(kg, state, L, mis_weight);
   film_write_surface_emission(
       kg, state, L, mis_weight, render_buffer, object_lightgroup(kg, sd->object));
 }
@@ -297,15 +295,6 @@ integrate_direct_light_shadow_init_common(KernelGlobals kg,
 
   /* Write Light-group, +1 as light-group is int but we need to encode into a uint8_t. */
   INTEGRATOR_STATE_WRITE(shadow_state, shadow_path, lightgroup) = light_group + 1;
-
-#if defined(__PATH_GUIDING__)
-  if ((kernel_data.kernel_features & KERNEL_FEATURE_PATH_GUIDING)) {
-    INTEGRATOR_STATE_WRITE(shadow_state, shadow_path, unlit_throughput) = unlit_throughput;
-    INTEGRATOR_STATE_WRITE(shadow_state, shadow_path, path_segment) = INTEGRATOR_STATE(
-        state, guiding, path_segment);
-    INTEGRATOR_STATE(shadow_state, shadow_path, guiding_light_linking_mis_weight) = 0.0f;
-  }
-#endif
 
   return shadow_state;
 }
@@ -527,33 +516,6 @@ ccl_device_forceinline int integrate_surface_bsdf_bssrdf_bounce(
 
   float bsdf_avg_roughness_squared = 0.0f;
 
-#if defined(__PATH_GUIDING__) && PATH_GUIDING_LEVEL >= 4
-  if (kernel_data.integrator.use_surface_guiding &&
-      (kernel_data.kernel_features & KERNEL_FEATURE_PATH_GUIDING))
-  {
-    label = surface_shader_bsdf_guided_sample_closure(kg,
-                                                      state,
-                                                      sd,
-                                                      sc,
-                                                      rand_bsdf,
-                                                      &bsdf_eval,
-                                                      &bsdf_wo,
-                                                      &bsdf_pdf,
-                                                      &mis_pdf,
-                                                      &unguided_bsdf_pdf,
-                                                      &bsdf_sampled_roughness,
-                                                      &bsdf_eta,
-                                                      rng_state,
-                                                      bsdf_avg_roughness_squared);
-
-    if (bsdf_pdf == 0.0f || bsdf_eval_is_zero(&bsdf_eval)) {
-      return LABEL_NONE;
-    }
-
-    INTEGRATOR_STATE_WRITE(state, path, unguided_throughput) *= bsdf_pdf / unguided_bsdf_pdf;
-  }
-  else
-#endif
   {
     label = surface_shader_bsdf_sample_closure(kg,
                                                sd,
@@ -623,15 +585,6 @@ ccl_device_forceinline int integrate_surface_bsdf_bssrdf_bounce(
   }
 
   path_state_next(kg, state, label, sd->runtime_flag);
-
-  guiding_record_surface_bounce(kg,
-                                state,
-                                bsdf_weight,
-                                bsdf_pdf,
-                                sd->N,
-                                normalize(bsdf_wo),
-                                bsdf_sampled_roughness,
-                                bsdf_eta);
 
   return label;
 }
@@ -802,9 +755,6 @@ ccl_device int integrate_surface(KernelGlobals kg,
     }
 #endif
 
-    /* After shader evaluation, in case of texture cache miss. */
-    guiding_record_surface_segment(kg, state, &sd);
-
 #ifdef __SUBSURFACE__
     if (path_flag & PATH_RAY_SUBSURFACE) {
       /* When coming from inside subsurface scattering, setup a diffuse
@@ -852,12 +802,6 @@ ccl_device int integrate_surface(KernelGlobals kg,
     RNGState rng_state;
     path_state_rng_load(state, &rng_state);
 
-#if defined(__PATH_GUIDING__) && PATH_GUIDING_LEVEL >= 4
-    if (kernel_data.kernel_features & KERNEL_FEATURE_PATH_GUIDING) {
-      surface_shader_prepare_guiding(kg, state, &sd, &rng_state);
-      guiding_write_debug_passes(kg, state, &sd, render_buffer);
-    }
-#endif
     /* Direct light. */
     PROFILING_EVENT(PROFILING_SHADE_SURFACE_DIRECT_LIGHT);
     const ShaderEvalResult result = integrate_surface_direct_light<node_feature_mask>(

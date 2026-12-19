@@ -201,13 +201,6 @@ void PathTrace::render_pipeline(RenderWork render_work)
   /* Reset sample limit. */
   render_scheduler_.set_limit_samples_per_update(0);
 
-  /* Prepare all per-thread guiding structures before we start with the next rendering
-   * iteration/progression. */
-  const bool use_guiding = device_scene_->data.integrator.use_guiding;
-  if (use_guiding) {
-    guiding_prepare_structures();
-  }
-
   const bool has_volume = device_scene_->data.integrator.use_volumes;
   if (has_volume) {
     const uint num_rendered_samples = render_scheduler_.get_num_rendered_samples();
@@ -218,13 +211,6 @@ void PathTrace::render_pipeline(RenderWork render_work)
   path_trace(render_work);
   if (render_cancel_.is_requested) {
     return;
-  }
-
-  /* Update the guiding field using the training data/samples collected during the rendering
-   * iteration/progression. */
-  const bool train_guiding = device_scene_->data.integrator.train_guiding;
-  if (use_guiding && train_guiding) {
-    guiding_update_structures();
   }
 
   adaptive_sample(render_work);
@@ -1402,154 +1388,6 @@ string PathTrace::full_report() const
   result += render_scheduler_.full_report();
 
   return result;
-}
-
-void PathTrace::set_guiding_params(const GuidingParams &guiding_params, const bool reset)
-{
-#if defined(WITH_PATH_GUIDING)
-  if (guiding_params_.modified(guiding_params)) {
-    guiding_params_ = guiding_params;
-
-#  if !(OPENPGL_VERSION_MAJOR == 0 && OPENPGL_VERSION_MINOR <= 5)
-#    define OPENPGL_USE_FIELD_CONFIG
-#  endif
-
-    if (guiding_params_.use) {
-#  ifdef OPENPGL_USE_FIELD_CONFIG
-      openpgl::cpp::FieldConfig field_config;
-#  else
-      PGLFieldArguments field_args;
-#  endif
-      switch (guiding_params_.type) {
-        default:
-        /* Parallax-aware von Mises-Fisher mixture models. */
-        case GUIDING_TYPE_PARALLAX_AWARE_VMM: {
-#  ifdef OPENPGL_USE_FIELD_CONFIG
-          field_config.Init(
-              PGL_SPATIAL_STRUCTURE_TYPE::PGL_SPATIAL_STRUCTURE_KDTREE,
-              PGL_DIRECTIONAL_DISTRIBUTION_TYPE::PGL_DIRECTIONAL_DISTRIBUTION_PARALLAX_AWARE_VMM,
-              guiding_params.deterministic);
-#  else
-          pglFieldArgumentsSetDefaults(
-              field_args,
-              PGL_SPATIAL_STRUCTURE_TYPE::PGL_SPATIAL_STRUCTURE_KDTREE,
-              PGL_DIRECTIONAL_DISTRIBUTION_TYPE::PGL_DIRECTIONAL_DISTRIBUTION_PARALLAX_AWARE_VMM);
-#  endif
-          break;
-        }
-        /* Directional quad-trees. */
-        case GUIDING_TYPE_DIRECTIONAL_QUAD_TREE: {
-#  ifdef OPENPGL_USE_FIELD_CONFIG
-          field_config.Init(
-              PGL_SPATIAL_STRUCTURE_TYPE::PGL_SPATIAL_STRUCTURE_KDTREE,
-              PGL_DIRECTIONAL_DISTRIBUTION_TYPE::PGL_DIRECTIONAL_DISTRIBUTION_QUADTREE,
-              guiding_params.deterministic);
-#  else
-          pglFieldArgumentsSetDefaults(
-              field_args,
-              PGL_SPATIAL_STRUCTURE_TYPE::PGL_SPATIAL_STRUCTURE_KDTREE,
-              PGL_DIRECTIONAL_DISTRIBUTION_TYPE::PGL_DIRECTIONAL_DISTRIBUTION_QUADTREE);
-#  endif
-          break;
-        }
-        /* von Mises-Fisher mixture models. */
-        case GUIDING_TYPE_VMM: {
-#  ifdef OPENPGL_USE_FIELD_CONFIG
-          field_config.Init(PGL_SPATIAL_STRUCTURE_TYPE::PGL_SPATIAL_STRUCTURE_KDTREE,
-                            PGL_DIRECTIONAL_DISTRIBUTION_TYPE::PGL_DIRECTIONAL_DISTRIBUTION_VMM,
-                            guiding_params.deterministic);
-#  else
-          pglFieldArgumentsSetDefaults(
-              field_args,
-              PGL_SPATIAL_STRUCTURE_TYPE::PGL_SPATIAL_STRUCTURE_KDTREE,
-              PGL_DIRECTIONAL_DISTRIBUTION_TYPE::PGL_DIRECTIONAL_DISTRIBUTION_VMM);
-#  endif
-          break;
-        }
-      }
-#  ifdef OPENPGL_USE_FIELD_CONFIG
-      field_config.SetSpatialStructureArgMaxDepth(16);
-#  else
-      field_args.deterministic = guiding_params.deterministic;
-      reinterpret_cast<PGLKDTreeArguments *>(field_args.spatialSturctureArguments)->maxDepth = 16;
-#  endif
-      openpgl::cpp::Device *guiding_device = static_cast<openpgl::cpp::Device *>(
-          device_->get_guiding_device());
-      if (guiding_device) {
-        guiding_sample_data_storage_ = make_unique<openpgl::cpp::SampleStorage>();
-#  ifdef OPENPGL_USE_FIELD_CONFIG
-        guiding_field_ = make_unique<openpgl::cpp::Field>(guiding_device, field_config);
-#  else
-        guiding_field_ = make_unique<openpgl::cpp::Field>(guiding_device, field_args);
-#  endif
-      }
-      else {
-        guiding_sample_data_storage_ = nullptr;
-        guiding_field_ = nullptr;
-      }
-    }
-    else {
-      guiding_sample_data_storage_ = nullptr;
-      guiding_field_ = nullptr;
-    }
-  }
-  else if (reset) {
-    if (guiding_field_) {
-      guiding_field_->Reset();
-    }
-  }
-#else
-  (void)guiding_params;
-  (void)reset;
-#endif
-}
-
-void PathTrace::guiding_prepare_structures()
-{
-#if defined(WITH_PATH_GUIDING)
-  const bool train = (guiding_params_.training_samples == 0) ||
-                     (guiding_field_->GetIteration() < guiding_params_.training_samples);
-
-  for (auto &&path_trace_work : path_trace_works_) {
-    path_trace_work->guiding_init_kernel_globals(
-        guiding_field_.get(), guiding_sample_data_storage_.get(), train);
-  }
-
-  if (train) {
-    /* For training the guiding distribution we need to force the number of samples
-     * per update to be limited, for reproducible results and reasonable training size.
-     *
-     * Idea: we could stochastically discard samples with a probability of 1/num_samples_per_update
-     * we can then update only after the num_samples_per_update iterations are rendered. */
-    render_scheduler_.set_limit_samples_per_update(4);
-  }
-  else {
-    render_scheduler_.set_limit_samples_per_update(0);
-  }
-#endif
-}
-
-void PathTrace::guiding_update_structures()
-{
-#if defined(WITH_PATH_GUIDING)
-  LOG_DEBUG << "Update path guiding structures";
-
-  LOG_TRACE << "Number of surface samples: " << guiding_sample_data_storage_->GetSizeSurface();
-  LOG_TRACE << "Number of volume samples: " << guiding_sample_data_storage_->GetSizeVolume();
-
-  const size_t num_valid_samples = guiding_sample_data_storage_->GetSizeSurface() +
-                                   guiding_sample_data_storage_->GetSizeVolume();
-
-  /* we wait until we have at least 1024 samples */
-  if (num_valid_samples >= 1024) {
-    guiding_field_->Update(*guiding_sample_data_storage_);
-    guiding_update_count++;
-
-    LOG_TRACE << "Path guiding field valid: " << guiding_field_->Validate();
-
-    guiding_sample_data_storage_->Clear();
-  }
-#endif
 }
 
 CCL_NAMESPACE_END

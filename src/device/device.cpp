@@ -186,12 +186,6 @@ void Device::release_cpu_kernel_thread_globals()
   /* No-op for non-CPU devices. */
 }
 
-void *Device::get_guiding_device() const
-{
-  LOG_ERROR << "Request guiding field from a device which does not support it.";
-  return nullptr;
-}
-
 void *Device::host_alloc(const MemoryType /*type*/, const size_t size)
 {
   return util_aligned_malloc(size, MIN_ALIGNMENT_DEVICE_MEMORY);

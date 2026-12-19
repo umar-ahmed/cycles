@@ -6,7 +6,6 @@
 
 #include "kernel/film/light_passes.h"
 
-#include "kernel/integrator/guiding.h"
 #include "kernel/integrator/path_state.h"
 #include "kernel/integrator/shadow_catcher.h"
 
@@ -60,8 +59,6 @@ ccl_device_forceinline bool integrator_intersect_terminate(KernelGlobals kg,
   const uint32_t path_flag = INTEGRATOR_STATE(state, path, flag);
   const float continuation_probability = path_state_continuation_probability(kg, state, path_flag);
   INTEGRATOR_STATE_WRITE(state, path, continuation_probability) = continuation_probability;
-
-  guiding_record_continuation_probability(kg, state, continuation_probability);
 
   if (continuation_probability != 1.0f) {
     const float terminate = path_state_rng_1D(kg, &rng_state, PRNG_TERMINATE);
@@ -118,13 +115,6 @@ ccl_device_forceinline void integrator_split_shadow_catcher(
   /* Mark current state so that it will only track contribution of shadow catcher objects ignoring
    * non-catcher objects. */
   INTEGRATOR_STATE_WRITE(state, path, flag) |= PATH_RAY_SHADOW_CATCHER_PASS;
-
-  /* Shadow catcher path does not use guiding.
-   * Clear the path_segment to ensure we do not reference possibly stale data from the main path.
-   */
-#  ifdef __PATH_GUIDING__
-  INTEGRATOR_STATE_WRITE(state, guiding, path_segment) = nullptr;
-#  endif
 
   if (kernel_data.film.pass_background != PASS_UNUSED && !kernel_data.background.transparent) {
     /* If using background pass, schedule background shading kernel so that we have a background

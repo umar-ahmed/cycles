@@ -318,7 +318,7 @@ RenderWork Session::run_update_for_next_iteration()
   const bool reset_buffers = delayed_reset_buffer_params();
 
   /* Update scene */
-  const bool reset_scene = update_scene(delayed_reset_.do_reset);
+  update_scene(delayed_reset_.do_reset);
 
   /* Update buffers for new parameters. After scene update which influences the passes used. */
   bool have_tiles = true;
@@ -344,13 +344,6 @@ RenderWork Session::run_update_for_next_iteration()
   {
     const AdaptiveSampling adaptive_sampling = scene->integrator->get_adaptive_sampling();
     path_trace_->set_adaptive_sampling(adaptive_sampling);
-  }
-
-  /* Update path guiding. */
-  {
-    const GuidingParams guiding_params = scene->integrator->get_guiding_params(device.get());
-    const bool guiding_reset = (guiding_params.use) ? reset_scene : false;
-    path_trace_->set_guiding_params(guiding_params, guiding_reset);
   }
 
   render_scheduler_.set_sample_params(params.samples,

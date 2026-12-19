@@ -18,7 +18,6 @@
 
 #include "session/buffers.h"
 
-#include "util/guiding.h"
 #include "util/log.h"
 #include "util/progress.h"
 #include "util/task.h"
@@ -237,23 +236,6 @@ void CPUDevice::image_free(device_image &mem)
 bool CPUDevice::has_unified_image_memory_all() const
 {
   return true;
-}
-
-void *CPUDevice::get_guiding_device() const
-{
-#if defined(WITH_PATH_GUIDING)
-  if (!guiding_device) {
-    if (guiding_device_type() == 8) {
-      guiding_device = make_unique<openpgl::cpp::Device>(PGL_DEVICE_TYPE_CPU_8);
-    }
-    else if (guiding_device_type() == 4) {
-      guiding_device = make_unique<openpgl::cpp::Device>(PGL_DEVICE_TYPE_CPU_4);
-    }
-  }
-  return guiding_device.get();
-#else
-  return nullptr;
-#endif
 }
 
 vector<ThreadKernelGlobalsCPU> *CPUDevice::acquire_cpu_kernel_thread_globals()

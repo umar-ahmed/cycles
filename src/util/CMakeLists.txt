@@ -40,7 +40,6 @@ set(SRC
 set(LIB
   PUBLIC bf::dependencies::openimageio
   PUBLIC bf::dependencies::optional::tbb
-  PUBLIC bf::dependencies::optional::openpgl
   PUBLIC bf::dependencies::optional::openvdb
   PRIVATE bf::dependencies::optional::opencolorio
   PRIVATE bf::dependencies::zstd
@@ -64,7 +63,6 @@ set(SRC_HEADERS
   deque.h
   disjoint_set.h
   guarded_allocator.h
-  guiding.h
   half.h
   hash.h
   ies.h

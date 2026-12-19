@@ -11,7 +11,6 @@
 #include "kernel/device/cpu/kernel.h"
 #include "kernel/globals.h"
 
-#include "util/guiding.h"  // IWYU pragma: keep
 #include "util/list.h"
 #include "util/unique_ptr.h"
 
@@ -24,10 +23,6 @@ class CPUDevice : public Device {
 
   unique_ptr<device_vector<KernelImageInfo>> image_info;
   list<unique_ptr<device_vector<KernelImageInfo>>> old_image_infos;
-
-#if defined(WITH_PATH_GUIDING)
-  mutable unique_ptr<openpgl::cpp::Device> guiding_device;
-#endif
 
   CPUDevice(const DeviceInfo &info_, Stats &stats_, Profiler &profiler_, bool headless_);
   ~CPUDevice() override;
@@ -55,7 +50,6 @@ class CPUDevice : public Device {
   bool has_unified_image_memory_all() const override;
 
 
-  void *get_guiding_device() const override;
 
   vector<ThreadKernelGlobalsCPU> *acquire_cpu_kernel_thread_globals() override;
   void release_cpu_kernel_thread_globals() override;

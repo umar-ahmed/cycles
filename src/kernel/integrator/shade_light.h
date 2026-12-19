@@ -23,8 +23,6 @@ ccl_device_inline ShaderEvalResult integrate_light_forward(
   Intersection isect ccl_optional_struct_init;
   integrator_state_read_isect(state, &isect);
 
-  guiding_record_light_surface_segment(kg, state, &isect);
-
   const float3 ray_P = INTEGRATOR_STATE(state, ray, P);
   const float3 ray_D = INTEGRATOR_STATE(state, ray, D);
   const float ray_time = INTEGRATOR_STATE(state, ray, time);
@@ -68,7 +66,6 @@ ccl_device_inline ShaderEvalResult integrate_light_forward(
       kg, state, path_visibility, path_flag, isect.object, light_eval.pdf, ray_P);
 
   /* Write to render buffer. */
-  guiding_record_surface_emission(kg, state, eval, mis_weight);
   const ccl_global KernelLight *klight = &kernel_data_fetch(lights, isect.prim);
   film_write_surface_emission(
       kg, state, eval, mis_weight, render_buffer, object_lightgroup(kg, klight->object_id));

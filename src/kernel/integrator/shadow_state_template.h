@@ -57,23 +57,6 @@ KERNEL_STRUCT_MEMBER(shadow_path,
 KERNEL_STRUCT_MEMBER(shadow_path, uint16_t, packed_num_hits, KERNEL_FEATURE_PATH_TRACING)
 /* Light group. */
 KERNEL_STRUCT_MEMBER(shadow_path, uint8_t, lightgroup, KERNEL_FEATURE_PATH_TRACING)
-/* Path guiding. */
-KERNEL_STRUCT_MEMBER(shadow_path,
-                     SpectrumCompressedOnGPU,
-                     unlit_throughput,
-                     KERNEL_FEATURE_PATH_GUIDING)
-#if defined(__PATH_GUIDING__)
-KERNEL_STRUCT_MEMBER(shadow_path,
-                     openpgl::cpp::PathSegment *,
-                     path_segment,
-                     KERNEL_FEATURE_PATH_GUIDING)
-#else
-KERNEL_STRUCT_MEMBER(shadow_path, uint64_t, path_segment, KERNEL_FEATURE_PATH_GUIDING)
-#endif
-KERNEL_STRUCT_MEMBER(shadow_path,
-                     float,
-                     guiding_light_linking_mis_weight,
-                     KERNEL_FEATURE_PATH_GUIDING)
 /* Only need when path tracing without the light tree. Stored as a single float to save
  * space, as we do not expect to make it a big difference. */
 KERNEL_STRUCT_MEMBER(shadow_path,

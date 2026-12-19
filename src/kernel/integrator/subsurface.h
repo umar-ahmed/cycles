@@ -146,9 +146,6 @@ ccl_device int subsurface_bounce(KernelGlobals kg,
                                                               bssrdf->anisotropy :
                                                               bssrdf->anisotropy + 2.0f;
 
-  /* Path guiding. */
-  guiding_record_bssrdf_weight(kg, state, weight, bssrdf->albedo);
-
   return LABEL_SUBSURFACE_SCATTER;
 }
 

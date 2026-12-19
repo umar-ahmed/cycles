@@ -54,7 +54,6 @@ class DeviceInfo {
   bool display_device = false;          /* GPU is used as a display device. */
   bool has_nanovdb = false;             /* Support NanoVDB volumes. */
   bool has_mnee_ = true;                /* Support MNEE. */
-  bool has_guiding = false;             /* Support path guiding. */
   bool has_profiling = false;           /* Supports runtime collection of profiling info. */
   bool has_gpu_queue = false;           /* Device supports GPU queue. */
   bool use_hardware_raytracing = false; /* Use hardware instructions to accelerate ray tracing. */
@@ -255,11 +254,6 @@ class Device {
   {
     return nullptr;
   }
-
-  /* Guiding */
-
-  /* Returns path guiding device handle. */
-  virtual void *get_guiding_device() const;
 
   /* Read back a device_memory byte buffer from device and OR values into the host buffer.
    * The host buffer is not zeroed as part of this. */

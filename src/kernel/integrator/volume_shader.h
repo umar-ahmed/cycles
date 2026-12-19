@@ -17,7 +17,6 @@
 
 #include "kernel/film/light_passes.h"
 
-#include "kernel/integrator/guiding.h"
 #include "kernel/integrator/volume_stack.h"
 
 CCL_NAMESPACE_BEGIN
@@ -79,76 +78,6 @@ ccl_device_inline void volume_shader_copy_phases(ccl_private ShaderVolumePhases 
 }
 
 /* Guiding */
-
-#  if defined(__PATH_GUIDING__)
-ccl_device_inline void volume_shader_prepare_guiding(KernelGlobals kg,
-                                                     IntegratorState state,
-                                                     float rand_phase_guiding,
-                                                     const float3 P,
-                                                     const float3 D,
-                                                     ccl_private ShaderVolumePhases *phases)
-{
-  /* Have any phase functions to guide? */
-  const int num_phases = phases->num_closure;
-  if (!kernel_data.integrator.use_volume_guiding || num_phases == 0) {
-    INTEGRATOR_STATE_WRITE(state, guiding, use_volume_guiding) = false;
-    return;
-  }
-
-  const float volume_guiding_probability = kernel_data.integrator.volume_guiding_probability;
-
-  /* If we have more than one phase function we select one random based on its
-   * sample weight to calculate the product distribution for guiding. */
-  int phase_id = 0;
-  float phase_weight = 1.0f;
-
-  if (num_phases > 1) {
-    /* Pick a phase closure based on sample weights. */
-    float sum = 0.0f;
-
-    for (phase_id = 0; phase_id < num_phases; phase_id++) {
-      const ccl_private ShaderVolumeClosure *svc = &phases->closure[phase_id];
-      sum += svc->sample_weight;
-    }
-
-    const float r = rand_phase_guiding * sum;
-    float partial_sum = 0.0f;
-
-    for (phase_id = 0; phase_id < num_phases; phase_id++) {
-      const ccl_private ShaderVolumeClosure *svc = &phases->closure[phase_id];
-      const float next_sum = partial_sum + svc->sample_weight;
-
-      if (r <= next_sum) {
-        /* Rescale to reuse. */
-        rand_phase_guiding = (r - partial_sum) / svc->sample_weight;
-        phase_weight = svc->sample_weight / sum;
-        break;
-      }
-
-      partial_sum = next_sum;
-    }
-
-    /* Adjust the sample weight of the component used for guiding. */
-    phases->closure[phase_id].sample_weight *= volume_guiding_probability;
-  }
-
-  /* Init guiding for selected phase function. */
-  const ccl_private ShaderVolumeClosure *svc = &phases->closure[phase_id];
-  const float phase_g = volume_phase_get_g(svc);
-  if (!guiding_phase_init(kg, P, D, phase_g, rand_phase_guiding)) {
-    INTEGRATOR_STATE_WRITE(state, guiding, use_volume_guiding) = false;
-    return;
-  }
-
-  INTEGRATOR_STATE_WRITE(state, guiding, use_volume_guiding) = true;
-  INTEGRATOR_STATE_WRITE(state, guiding, sample_volume_guiding_rand) = rand_phase_guiding;
-  INTEGRATOR_STATE_WRITE(
-      state, guiding, volume_guiding_sampling_prob) = volume_guiding_probability * phase_weight;
-
-  kernel_assert(INTEGRATOR_STATE(state, guiding, volume_guiding_sampling_prob) > 0.0f &&
-                INTEGRATOR_STATE(state, guiding, volume_guiding_sampling_prob) <= 1.0f);
-}
-#  endif
 
 /* Phase Evaluation & Sampling */
 
@@ -227,17 +156,6 @@ ccl_device float volume_shader_phase_eval(ccl_attr_maybe_unused KernelGlobals kg
 
   float pdf = _volume_shader_phase_eval_mis(sd, phases, wo, nullptr, phase_eval, 0.0f, 0.0f);
 
-#  if defined(__PATH_GUIDING__) && PATH_GUIDING_LEVEL >= 4
-  if ((kernel_data.kernel_features & KERNEL_FEATURE_PATH_GUIDING)) {
-    if (INTEGRATOR_STATE(state, guiding, use_volume_guiding)) {
-      const float guiding_sampling_prob = INTEGRATOR_STATE(
-          state, guiding, volume_guiding_sampling_prob);
-      const float guide_pdf = guiding_phase_pdf(kg, wo);
-      pdf = (guiding_sampling_prob * guide_pdf) + (1.0f - guiding_sampling_prob) * pdf;
-    }
-  }
-#  endif
-
   /* If the light does not use MIS, then it is only sampled via NEE, so the probability of hitting
    * the light using BSDF sampling is zero. */
   if (!(light_shader_flags & SHADER_USE_MIS)) {
@@ -278,84 +196,6 @@ ccl_device int volume_shader_phase_sample(const ccl_private ShaderData *sd,
 
   return label;
 }
-
-#  if defined(__PATH_GUIDING__)
-ccl_device int volume_shader_phase_guided_sample(KernelGlobals kg,
-                                                 IntegratorState state,
-                                                 const ccl_private ShaderData *sd,
-                                                 const ccl_private ShaderVolumePhases *phases,
-                                                 const ccl_private ShaderVolumeClosure *svc,
-                                                 const float2 rand_phase,
-                                                 ccl_private BsdfEval *phase_eval,
-                                                 ccl_private float3 *wo,
-                                                 ccl_private float *phase_pdf,
-                                                 ccl_private float *unguided_phase_pdf,
-                                                 ccl_private float *sampled_roughness)
-{
-  const bool use_volume_guiding = INTEGRATOR_STATE(state, guiding, use_volume_guiding);
-  const float guiding_sampling_prob = INTEGRATOR_STATE(
-      state, guiding, volume_guiding_sampling_prob);
-
-  /* Decide between sampling guiding distribution and phase. */
-  float rand_phase_guiding = INTEGRATOR_STATE(state, guiding, sample_volume_guiding_rand);
-  bool sample_guiding = false;
-  if (use_volume_guiding && rand_phase_guiding < guiding_sampling_prob) {
-    sample_guiding = true;
-    rand_phase_guiding /= guiding_sampling_prob;
-  }
-  else {
-    rand_phase_guiding -= guiding_sampling_prob;
-    rand_phase_guiding /= (1.0f - guiding_sampling_prob);
-  }
-
-  /* Initialize to zero. */
-  int label = LABEL_NONE;
-
-  *unguided_phase_pdf = 0.0f;
-  float guide_pdf = 0.0f;
-
-  bsdf_eval_init(phase_eval, zero_spectrum());
-
-  if (sample_guiding) {
-    /* Sample guiding distribution. */
-    *sampled_roughness = 1.0f - fabsf(volume_phase_get_g(svc));
-    guide_pdf = guiding_phase_sample(kg, rand_phase, wo);
-    *phase_pdf = 0.0f;
-
-    if (guide_pdf != 0.0f) {
-      *unguided_phase_pdf = _volume_shader_phase_eval_mis(
-          sd, phases, *wo, nullptr, phase_eval, 0.0f, 0.0f);
-      *phase_pdf = (guiding_sampling_prob * guide_pdf) +
-                   ((1.0f - guiding_sampling_prob) * (*unguided_phase_pdf));
-      label = LABEL_VOLUME_SCATTER;
-    }
-  }
-  else {
-    /* Sample phase. */
-    *phase_pdf = 0.0f;
-    label = volume_shader_phase_sample(
-        sd, phases, svc, rand_phase, phase_eval, wo, unguided_phase_pdf, sampled_roughness);
-
-    if (*unguided_phase_pdf != 0.0f) {
-      *phase_pdf = *unguided_phase_pdf;
-      if (use_volume_guiding) {
-        guide_pdf = guiding_phase_pdf(kg, *wo);
-        *phase_pdf *= 1.0f - guiding_sampling_prob;
-        *phase_pdf += guiding_sampling_prob * guide_pdf;
-      }
-
-      kernel_assert(reduce_min(bsdf_eval_sum(phase_eval)) >= 0.0f);
-    }
-    else {
-      bsdf_eval_init(phase_eval, zero_spectrum());
-    }
-
-    kernel_assert(reduce_min(bsdf_eval_sum(phase_eval)) >= 0.0f);
-  }
-
-  return label;
-}
-#  endif
 
 /* Motion Blur */
 

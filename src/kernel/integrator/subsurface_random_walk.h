@@ -6,7 +6,6 @@
 
 #include "kernel/closure/volume.h"
 
-#include "kernel/integrator/guiding.h"
 #include "kernel/integrator/path_state.h"
 
 #include "util/color.h"
@@ -480,16 +479,6 @@ ccl_device_inline bool subsurface_random_walk(KernelGlobals kg,
 
   if (hit) {
     kernel_assert(isfinite_safe(throughput));
-
-    /* TODO(lukas): Which PDF should we report here? Entry bounce? The random walk? Just 1.0? */
-    guiding_record_bssrdf_bounce(
-        kg,
-        state,
-        1.0f,
-        N,
-        D,
-        safe_divide_color(throughput, INTEGRATOR_STATE(state, path, throughput)),
-        albedo);
 
     INTEGRATOR_STATE_WRITE(state, path, throughput) = throughput;
   }

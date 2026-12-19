@@ -30,10 +30,6 @@
 
 #include "util/types.h"
 
-#if defined(__PATH_GUIDING__)
-#  include "util/guiding.h"  // IWYU pragma: keep
-#endif
-
 #pragma once
 
 CCL_NAMESPACE_BEGIN

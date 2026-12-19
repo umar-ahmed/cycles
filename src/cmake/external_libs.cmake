@@ -223,30 +223,6 @@ else()
 endif()
 
 ###########################################################################
-# OpenPGL
-###########################################################################
-
-if(WITH_CYCLES_PATH_GUIDING)
-	if(NOT openpgl_DIR AND EXISTS ${_cycles_lib_dir})
-		set(openpgl_DIR ${_cycles_lib_dir}/openpgl/lib/cmake/openpgl)
-	endif()
-
-	find_package(openpgl QUIET)
-	if(openpgl_FOUND)
-		if(WIN32)
-			get_target_property(OPENPGL_LIBRARIES_RELEASE openpgl::openpgl LOCATION_RELEASE)
-			get_target_property(OPENPGL_LIBRARIES_DEBUG openpgl::openpgl LOCATION_DEBUG)
-			set(OPENPGL_LIBRARIES optimized ${OPENPGL_LIBRARIES_RELEASE} debug ${OPENPGL_LIBRARIES_DEBUG})
-		else()
-			get_target_property(OPENPGL_LIBRARIES openpgl::openpgl LOCATION)
-		endif()
-		get_target_property(OPENPGL_INCLUDE_DIR openpgl::openpgl INTERFACE_INCLUDE_DIRECTORIES)
-	else()
-		set_and_warn_library_found("OpenPGL" openpgl_FOUND WITH_CYCLES_PATH_GUIDING)
-	endif()
-endif()
-
-###########################################################################
 # OpenColorIO
 ###########################################################################
 

@@ -8,7 +8,6 @@
 #include "kernel/film/denoising_passes.h"
 #include "kernel/film/light_passes.h"
 
-#include "kernel/integrator/guiding.h"
 #include "kernel/integrator/intersect_closest.h"
 #include "kernel/integrator/state_flow.h"
 #include "kernel/integrator/surface_shader.h"
@@ -151,7 +150,6 @@ ccl_device_inline ShaderEvalResult integrate_background(
     const float mis_weight = light_sample_mis_weight_forward_background(
         kg, state, path_visibility, path_flag);
 
-    guiding_record_background(kg, state, L, mis_weight);
     L *= mis_weight;
   }
 
@@ -238,7 +236,6 @@ ccl_device_inline ShaderEvalResult integrate_sun_lights(
         kg, state, path_visibility, path_flag, klight->object_id, light_eval.pdf);
 
     /* Write to render buffer. */
-    guiding_record_background(kg, state, eval, mis_weight);
     film_write_surface_emission(
         kg, state, eval, mis_weight, render_buffer, object_lightgroup(kg, klight->object_id));
   }

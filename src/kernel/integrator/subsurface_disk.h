@@ -8,7 +8,6 @@
 
 #include "kernel/geom/object.h"
 
-#include "kernel/integrator/guiding.h"
 #include "kernel/integrator/path_state.h"
 
 #include "kernel/util/differential.h"
@@ -204,8 +203,6 @@ ccl_device_inline bool subsurface_disk(KernelGlobals kg,
       ray.tmin = 0.0f;
       ray.tmax = 1.0f;
 
-      guiding_record_bssrdf_bounce(
-          kg, state, 1.0f, Ng, -Ng, resampled_weight, INTEGRATOR_STATE(state, subsurface, albedo));
       return true;
     }
 

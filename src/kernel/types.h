@@ -78,11 +78,6 @@ enum PathTraceDimension {
   PRNG_SURFACE_BSDF = 3,
   PRNG_SURFACE_AO = 4,
   PRNG_SURFACE_BEVEL = 5,
-  PRNG_SURFACE_BSDF_GUIDING = 6,
-
-  /* Guiding RIS */
-  PRNG_SURFACE_RIS_GUIDING_0 = 10,
-  PRNG_SURFACE_RIS_GUIDING_1 = 11,
 
   /* Volume */
   PRNG_VOLUME_PHASE = 3,
@@ -90,8 +85,6 @@ enum PathTraceDimension {
   PRNG_VOLUME_SCATTER_DISTANCE = 5,
   PRNG_VOLUME_EXPANSION_ORDER = 6,
   PRNG_VOLUME_SHADE_OFFSET = 7,
-  PRNG_VOLUME_PHASE_GUIDING_DISTANCE = 8,
-  PRNG_VOLUME_PHASE_GUIDING_EQUIANGULAR = 9,
   PRNG_VOLUME_COLOR_CHANNEL = 4,
   PRNG_VOLUME_OFFSET = 6,
 
@@ -393,14 +386,6 @@ enum PassType {
   PASS_SHADOW_CATCHER_SAMPLE_COUNT,
   PASS_SHADOW_CATCHER_MATTE,
 
-  /* Guiding related debug rendering passes */
-  /* The estimated sample color from the PathSegmentStorage. If everything is integrated correctly
-   * the output should be similar to PASS_COMBINED. */
-  PASS_GUIDING_COLOR,
-  /* The guiding probability at the first bounce. */
-  PASS_GUIDING_PROBABILITY,
-  /* The avg. roughness at the first bounce. */
-  PASS_GUIDING_AVG_ROUGHNESS,
   /* The majorant optical depth along the ray, for volume scattering probability guiding.
    * When reading this pass, it is converted to majorant transmittance */
   PASS_VOLUME_MAJORANT,
@@ -499,26 +484,6 @@ enum LightType {
   LIGHT_AREA,
   LIGHT_SPOT,
   LIGHT_TRIANGLE
-};
-
-/* Guiding Distribution Type */
-
-enum GuidingDistributionType {
-  GUIDING_TYPE_PARALLAX_AWARE_VMM = 0,
-  GUIDING_TYPE_DIRECTIONAL_QUAD_TREE = 1,
-  GUIDING_TYPE_VMM = 2,
-
-  GUIDING_NUM_TYPES,
-};
-
-/* Guiding Directional Sampling Type */
-
-enum GuidingDirectionalSamplingType {
-  GUIDING_DIRECTIONAL_SAMPLING_TYPE_PRODUCT_MIS = 0,
-  GUIDING_DIRECTIONAL_SAMPLING_TYPE_RIS = 1,
-  GUIDING_DIRECTIONAL_SAMPLING_TYPE_ROUGHNESS = 2,
-
-  GUIDING_DIRECTIONAL_SAMPLING_NUM_TYPES,
 };
 
 /* Camera Type */
