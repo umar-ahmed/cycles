@@ -387,9 +387,6 @@ static void options_parse(const int argc, const char **argv)
     device_names += Device::string_from_type(type);
   }
 
-  /* shading system */
-  string ssname = "svm";
-
   /* parse options */
   ArgParse ap;
   bool help = false;
@@ -402,11 +399,6 @@ static void options_parse(const int argc, const char **argv)
   ap.arg("--device %s:DEVICE").help("Devices to use: " + device_names).action([&](auto argv) {
     parse_string(argv, &devicename);
   });
-#ifdef WITH_OSL
-  ap.arg("--shadingsys %s:SHADINGSYSTEM")
-      .help("Shading system to use: svm, osl")
-      .action([&](auto argv) { parse_string(argv, &ssname); });
-#endif
   ap.arg("--background", &options.session_params.background)
       .help("Render in background, without user interface");
   ap.arg("--quiet", &options.quiet).help("In background mode, don't print progress messages");
@@ -471,13 +463,6 @@ static void options_parse(const int argc, const char **argv)
 
   options.session_params.use_profiling = profile;
 
-  if (ssname == "osl") {
-    options.scene_params.shadingsystem = SHADINGSYSTEM_OSL;
-  }
-  else if (ssname == "svm") {
-    options.scene_params.shadingsystem = SHADINGSYSTEM_SVM;
-  }
-
 #ifndef WITH_CYCLES_STANDALONE_GUI
   options.session_params.background = true;
 #endif
@@ -510,18 +495,6 @@ static void options_parse(const int argc, const char **argv)
     }
     exit(EXIT_FAILURE);
   }
-#ifdef WITH_OSL
-  else if (!(ssname == "osl" || ssname == "svm")) {
-    fprintf(stderr, "Unknown shading system: %s\n", ssname.c_str());
-    exit(EXIT_FAILURE);
-  }
-  else if (options.scene_params.shadingsystem == SHADINGSYSTEM_OSL &&
-           options.session_params.device.type != DEVICE_CPU)
-  {
-    fprintf(stderr, "OSL shading system only works with CPU device\n");
-    exit(EXIT_FAILURE);
-  }
-#endif
   else if (options.session_params.samples < 0) {
     fprintf(stderr, "Invalid number of samples: %d\n", options.session_params.samples);
     exit(EXIT_FAILURE);

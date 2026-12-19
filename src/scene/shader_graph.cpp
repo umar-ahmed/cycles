@@ -363,7 +363,7 @@ void ShaderGraph::simplify(Scene *scene)
 {
   if (!simplified) {
     expand();
-    default_inputs(scene->shader_manager->use_osl());
+    default_inputs();
     clean(scene);
     refine_bump_nodes();
 
@@ -786,13 +786,6 @@ void ShaderGraph::compute_displacement_hash()
       md5.append((uint8_t *)&link_id, sizeof(link_id));
       md5.append((input->link) ? input->link->name().c_str() : "");
     }
-
-    if (node->special_type == SHADER_SPECIAL_TYPE_OSL) {
-      /* Hash takes into account socket values, to detect changes
-       * in the code of the node we need an exception. */
-      OSLNode *oslnode = static_cast<OSLNode *>(node);
-      md5.append(oslnode->bytecode_hash);
-    }
   }
 
   displacement_hash = md5.get_hex();
@@ -861,7 +854,7 @@ void ShaderGraph::expand()
   }
 }
 
-void ShaderGraph::default_inputs(bool do_osl)
+void ShaderGraph::default_inputs()
 {
   /* nodes can specify default texture coordinates, for now we give
    * everything the position by default, except for the sky texture */
@@ -874,7 +867,7 @@ void ShaderGraph::default_inputs(bool do_osl)
     ShaderNode *node = nodes[i];
 
     for (ShaderInput *input : node->inputs) {
-      if (!input->link && (!(input->flags() & SocketType::OSL_INTERNAL) || do_osl)) {
+      if (!input->link && !(input->flags() & SocketType::OSL_INTERNAL)) {
         if (input->flags() & SocketType::LINK_TEXTURE_GENERATED) {
           if (!texco) {
             texco = create_node<TextureCoordinateNode>();

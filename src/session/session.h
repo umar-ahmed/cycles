@@ -63,8 +63,6 @@ class SessionParams {
 
   bool use_resolution_divider;
 
-  ShadingSystem shadingsystem;
-
   /* Session-specific temporary directory to store in-progress EXR files in. */
   string temp_dir;
 
@@ -87,8 +85,6 @@ class SessionParams {
     tile_size = 2048;
 
     use_resolution_divider = true;
-
-    shadingsystem = SHADINGSYSTEM_SVM;
   }
 
   bool modified(const SessionParams &params) const
@@ -99,8 +95,7 @@ class SessionParams {
              background == params.background && pixel_size == params.pixel_size &&
              threads == params.threads && use_profiling == params.use_profiling &&
              use_auto_tile == params.use_auto_tile && tile_size == params.tile_size &&
-             use_resolution_divider == params.use_resolution_divider &&
-             shadingsystem == params.shadingsystem);
+             use_resolution_divider == params.use_resolution_divider);
   }
 };
 

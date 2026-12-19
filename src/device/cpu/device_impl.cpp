@@ -8,15 +8,6 @@
 #include <cstdlib>
 #include <cstring>
 
-/* So ImathMath is included before our kernel_cpu_compat. */
-#ifdef WITH_OSL
-/* So no context pollution happens from indirectly included windows.h */
-#  ifdef _WIN32
-#    include "util/windows.h"
-#  endif
-#  include <OSL/oslexec.h>
-#endif
-
 #include "device/cpu/kernel.h"
 
 #include "device/device.h"
@@ -270,9 +261,8 @@ vector<ThreadKernelGlobalsCPU> *CPUDevice::acquire_cpu_kernel_thread_globals()
   assert(kernel_thread_globals_.empty());
 
   kernel_thread_globals_.clear();
-  OSLGlobals *osl_globals = get_cpu_osl_memory();
   for (int i = 0; i < info.cpu_threads; i++) {
-    kernel_thread_globals_.emplace_back(kernel_globals, osl_globals, profiler, i);
+    kernel_thread_globals_.emplace_back(kernel_globals, profiler, i);
   }
 
   return &kernel_thread_globals_;
@@ -282,15 +272,6 @@ void CPUDevice::release_cpu_kernel_thread_globals()
 {
   kernel_thread_globals_.clear();
   old_image_infos.clear();
-}
-
-OSLGlobals *CPUDevice::get_cpu_osl_memory()
-{
-#ifdef WITH_OSL
-  return &osl_globals;
-#else
-  return nullptr;
-#endif
 }
 
 void CPUDevice::set_image_cache_func(KernelImageLoadRequestedCPU image_load_requested_cpu,

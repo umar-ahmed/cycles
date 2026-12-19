@@ -19,7 +19,6 @@
 #include "scene/light.h"
 #include "scene/mesh.h"
 #include "scene/object.h"
-#include "scene/osl.h"
 #include "scene/particles.h"
 #include "scene/pointcloud.h"
 #include "scene/procedural.h"
@@ -56,9 +55,7 @@ Scene ::Scene(const SceneParams &params_, Device *device)
 {
   memset((void *)&dscene.data, 0, sizeof(dscene.data));
 
-  osl_manager = make_unique<OSLManager>(device);
-  shader_manager = ShaderManager::create(device->info.has_osl ? params.shadingsystem :
-                                                                SHADINGSYSTEM_SVM);
+  shader_manager = ShaderManager::create();
 
   light_manager = make_unique<LightManager>();
   geometry_manager = make_unique<GeometryManager>();
@@ -141,7 +138,6 @@ void Scene::free_memory(bool final)
     object_manager->device_free(device, &dscene, true);
     geometry_manager->device_free(device, &dscene, true);
     shader_manager->device_free(device, &dscene, this);
-    osl_manager->device_free(device, &dscene, this);
     light_manager->device_free(device, &dscene);
     particle_system_manager->device_free(device, &dscene);
     bake_manager->device_free(device, &dscene);
@@ -162,7 +158,6 @@ void Scene::free_memory(bool final)
     object_manager.reset();
     geometry_manager.reset();
     shader_manager.reset();
-    osl_manager.reset();
     light_manager.reset();
     particle_system_manager.reset();
     image_manager.reset();
@@ -180,7 +175,6 @@ void Scene::device_update(Device *device_, Progress &progress)
   }
 
   const bool print_stats = need_data_update();
-  bool kernels_reloaded = false;
 
   while (true) {
     if (update_stats) {
@@ -211,7 +205,6 @@ void Scene::device_update(Device *device_, Progress &progress)
 
     /* Compile shaders and get information about features they used. */
     progress.set_status("Updating Shaders");
-    osl_manager->device_update_pre(device, this);
     shader_manager->device_update_pre(device, &dscene, this, progress);
 
     if (progress.get_cancel() || device->have_error()) {
@@ -237,7 +230,7 @@ void Scene::device_update(Device *device_, Progress &progress)
     scene_updated_while_loading_kernels = false;
     if (!kernels_loaded || loaded_kernel_features != kernel_features) {
       mutex.unlock();
-      kernels_reloaded |= load_kernels(progress);
+      load_kernels(progress);
       mutex.lock();
     }
 
@@ -250,9 +243,8 @@ void Scene::device_update(Device *device_, Progress &progress)
     }
   }
 
-  /* Upload shaders to GPU and compile OSL kernels, after kernels have been loaded. */
+  /* Upload shaders to GPU, after kernels have been loaded. */
   shader_manager->device_update_post(device, &dscene, this, progress);
-  osl_manager->device_update_post(device, this, progress, kernels_reloaded);
 
   if (progress.get_cancel() || device->have_error()) {
     return;
@@ -501,7 +493,6 @@ bool Scene::need_reset(const bool check_camera)
 
 void Scene::reset()
 {
-  osl_manager->reset(this);
   ShaderManager::add_default(this);
 
   /* ensure all objects are updated */
@@ -628,7 +619,6 @@ void Scene::update_kernel_features()
 
   kernel_features |= film->get_kernel_features(this);
   kernel_features |= integrator->get_kernel_features();
-  kernel_features |= camera->get_kernel_features();
 
   dscene.data.kernel_features = kernel_features;
 
@@ -738,12 +728,6 @@ bool Scene::load_kernels(Progress &progress)
 
 int Scene::get_max_closure_count()
 {
-  if (shader_manager->use_osl()) {
-    /* OSL always needs the maximum as we can't predict the
-     * number of closures a shader might generate. */
-    return MAX_CLOSURE;
-  }
-
   int max_closures = 0;
   for (int i = 0; i < shaders.size(); i++) {
     Shader *shader = shaders[i];

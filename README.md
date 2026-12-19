@@ -21,10 +21,6 @@ You can also use optional parameters (see `./cycles --help`), like:
 
     ./cycles --samples 100 --output ./image.png scene_monkey.xml
 
-For the OSL scene you need to enable the OSL shading system:
-
-    ./cycles --shadingsys osl scene_osl_stripes.xml
-
 ## Contact
 
 For help building or running Cycles, see the channels listed here:

@@ -7,6 +7,8 @@
 #include <atomic>
 #include <cstring>
 
+#include "kernel/svm/node_types.h"
+
 #include "scene/shader.h"
 #include "scene/shader_graph.h"
 
@@ -23,7 +25,6 @@ class ShaderGraph;
 class ShaderInput;
 class ShaderNode;
 class ShaderOutput;
-struct SVMNodeClosureBsdf;
 
 /* Shader Manager */
 

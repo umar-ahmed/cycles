@@ -53,7 +53,6 @@ set(LIB
   PUBLIC cycles_kernel
   PUBLIC cycles_util
   PRIVATE bf::dependencies::optional::openimagedenoise
-  PRIVATE bf::dependencies::optional::osl
 )
 
 include_directories(${INC})

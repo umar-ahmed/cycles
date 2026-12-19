@@ -4,15 +4,6 @@
 
 #pragma once
 
-#ifdef WITH_OSL
-#  include <cstdint> /* Needed before `sdlexec.h` for `int32_t` with GCC 15.1. */
-/* So no context pollution happens from indirectly included windows.h */
-#  ifdef _WIN32
-#    include "util/windows.h"
-#  endif
-#  include <OSL/oslexec.h>
-#endif
-
 #include "kernel/types.h"
 #include "scene/attribute.h"
 
@@ -34,8 +25,6 @@ class Progress;
 class Scene;
 class ShaderGraph;
 struct float3;
-
-enum ShadingSystem { SHADINGSYSTEM_OSL, SHADINGSYSTEM_SVM };
 
 /* Keep those in sync with the python-defined enum. */
 
@@ -136,17 +125,6 @@ class Shader : public Node {
   /* determined before compiling */
   uint id;
 
-#ifdef WITH_OSL
-  /* Compiled osl shading state references. */
-  struct OSLCache {
-    OSL::ShaderGroupRef surface;
-    OSL::ShaderGroupRef bump;
-    OSL::ShaderGroupRef displacement;
-    OSL::ShaderGroupRef volume;
-  };
-  map<Device *, OSLCache> osl_cache;
-#endif
-
   Shader();
 
   /* Estimate emission of this shader based on the shader graph. This works only in very simple
@@ -175,7 +153,7 @@ class Shader : public Node {
 
 /* Shader Manager virtual base class
  *
- * From this the SVM and OSL shader managers are derived, that do the actual
+ * From this the SVM shader manager is derived, that does the actual
  * shader compiling and device updating. */
 
 class ShaderManager {
@@ -190,13 +168,8 @@ class ShaderManager {
     UPDATE_NONE = 0u,
   };
 
-  static unique_ptr<ShaderManager> create(const int shadingsystem);
+  static unique_ptr<ShaderManager> create();
   virtual ~ShaderManager();
-
-  virtual bool use_osl()
-  {
-    return false;
-  }
 
   /* device update */
   void device_update_pre(Device *device, DeviceScene *dscene, Scene *scene, Progress &progress);

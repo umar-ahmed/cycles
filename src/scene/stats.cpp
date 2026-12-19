@@ -429,7 +429,6 @@ string SceneUpdateStats::full_report()
   result += "Camera:\n" + camera.full_report(1);
   result += "Film:\n" + film.full_report(1);
   result += "Integrator:\n" + integrator.full_report(1);
-  result += "OSL:\n" + osl.full_report(1);
   result += "Particles:\n" + particles.full_report(1);
   result += "SVM:\n" + svm.full_report(1);
   result += "Tables:\n" + tables.full_report(1);
@@ -448,7 +447,6 @@ void SceneUpdateStats::clear()
   camera.times.clear();
   film.times.clear();
   integrator.times.clear();
-  osl.times.clear();
   particles.times.clear();
   scene.times.clear();
   svm.times.clear();

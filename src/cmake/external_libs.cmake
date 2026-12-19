@@ -68,7 +68,6 @@ if(EXISTS ${_cycles_lib_dir} AND WITH_LIBS_PRECOMPILED)
   _set_default(openjph_ROOT "${_cycles_lib_dir}/openjph")
   _set_default(OPENSUBDIV_ROOT_DIR "${_cycles_lib_dir}/opensubdiv")
   _set_default(OPENVDB_ROOT_DIR "${_cycles_lib_dir}/openvdb")
-  _set_default(OSL_ROOT_DIR "${_cycles_lib_dir}/osl")
   _set_default(PUGIXML_ROOT_DIR "${_cycles_lib_dir}/pugixml")
   _set_default(SSE2NEON_ROOT_DIR "${_cycles_lib_dir}/sse2neon")
   _set_default(TBB_ROOT_DIR "${_cycles_lib_dir}/tbb")
@@ -221,30 +220,6 @@ else()
   add_bundled_libraries(openexr/lib)
   add_bundled_libraries(imath/lib)
   add_bundled_libraries(openjph/lib)
-endif()
-
-###########################################################################
-# OpenShadingLanguage
-###########################################################################
-
-if(WITH_CYCLES_OSL)
-  if(MSVC AND EXISTS ${_cycles_lib_dir})
-    set(OSL_ROOT ${OSL_ROOT_DIR})
-    find_package(OSL REQUIRED CONFIG)
-
-    set(OSL_SHADER_DIR ${OSL_ROOT_DIR}/shaders)
-    if(NOT EXISTS "${OSL_SHADER_DIR}")
-      set(OSL_SHADER_DIR ${OSL_ROOT_DIR}/share/OSL/shaders)
-    endif()
-  else()
-    find_package(OSL REQUIRED CONFIG)
-  endif()
-
-  if(WIN32)
-    add_bundled_libraries(osl/bin)
-  else()
-    add_bundled_libraries(osl/lib)
-  endif()
 endif()
 
 ###########################################################################

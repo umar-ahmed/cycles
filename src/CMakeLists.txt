@@ -220,10 +220,6 @@ if(WITH_CYCLES_PTEX)
   add_definitions(-DWITH_PTEX)
 endif()
 
-if(WITH_CYCLES_OSL)
-  add_definitions(-DWITH_OSL)
-endif()
-
 if(WITH_OPENIMAGEDENOISE)
   add_definitions(-DWITH_OPENIMAGEDENOISE)
 endif()

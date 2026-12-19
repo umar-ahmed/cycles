@@ -30,7 +30,6 @@ class Progress;
 class CPUKernels;
 class Scene;
 
-struct OSLGlobals;
 struct ThreadKernelGlobalsCPU;
 
 /* Device Types */
@@ -55,7 +54,6 @@ class DeviceInfo {
   bool display_device = false;          /* GPU is used as a display device. */
   bool has_nanovdb = false;             /* Support NanoVDB volumes. */
   bool has_mnee_ = true;                /* Support MNEE. */
-  bool has_osl = false;                 /* Support Open Shading Language. */
   bool has_guiding = false;             /* Support path guiding. */
   bool has_profiling = false;           /* Supports runtime collection of profiling info. */
   bool has_gpu_queue = false;           /* Device supports GPU queue. */
@@ -149,11 +147,6 @@ class Device {
     return true;
   }
 
-  virtual bool load_osl_kernels()
-  {
-    return true;
-  }
-
   /* Request cancellation of any long-running work. */
   virtual void cancel() {}
 
@@ -179,8 +172,6 @@ class Device {
   virtual vector<ThreadKernelGlobalsCPU> *acquire_cpu_kernel_thread_globals();
   /* Release thread globals, allowing them to be destroyed. */
   virtual void release_cpu_kernel_thread_globals();
-  /* Get OpenShadingLanguage memory buffer. */
-  virtual OSLGlobals *get_cpu_osl_memory();
 
   /* Image Cache. */
   virtual void set_image_cache_func(KernelImageLoadRequestedCPU /*image_load_requested_cpu*/,

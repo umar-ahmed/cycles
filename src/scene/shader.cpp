@@ -10,7 +10,6 @@
 #include "scene/light.h"
 #include "scene/mesh.h"
 #include "scene/object.h"
-#include "scene/osl.h"
 #include "scene/procedural.h"
 #include "scene/scene.h"
 #include "scene/shader.h"
@@ -209,8 +208,7 @@ static float3 output_estimate_emission(ShaderOutput *output, bool &is_constant)
     return (1.0f - fac) * estimate1 + fac * estimate2;
   }
 
-  /* Other nodes, potentially OSL nodes with arbitrary code for which all we can
-   * determine is if it has emission or not. */
+  /* Other nodes, for which all we can determine is if it has emission or not. */
   const bool has_emission = node->has_surface_emission();
   float3 estimate;
 
@@ -462,23 +460,9 @@ ShaderManager::ShaderManager() : thin_film_table_offset_(TABLE_OFFSET_INVALID)
 
 ShaderManager::~ShaderManager() = default;
 
-unique_ptr<ShaderManager> ShaderManager::create(const int shadingsystem)
+unique_ptr<ShaderManager> ShaderManager::create()
 {
-  unique_ptr<ShaderManager> manager;
-
-  (void)shadingsystem; /* Ignored when built without OSL. */
-
-#ifdef WITH_OSL
-  if (shadingsystem == SHADINGSYSTEM_OSL) {
-    manager = make_unique<OSLShaderManager>();
-  }
-  else
-#endif
-  {
-    manager = make_unique<SVMShaderManager>();
-  }
-
-  return manager;
+  return make_unique<SVMShaderManager>();
 }
 
 uint64_t ShaderManager::get_attribute_id(ustring name)
@@ -907,10 +891,6 @@ uint64_t ShaderManager::get_kernel_features(Scene *scene)
     if (shader->has_volume_connected) {
       kernel_features |= KERNEL_FEATURE_VOLUME;
     }
-  }
-
-  if (use_osl()) {
-    kernel_features |= KERNEL_FEATURE_OSL_SHADING;
   }
 
   return kernel_features;

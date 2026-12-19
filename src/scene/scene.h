@@ -41,7 +41,6 @@ class Geometry;
 class GeometryManager;
 class Object;
 class ObjectManager;
-class OSLManager;
 class ParticleSystemManager;
 class ParticleSystem;
 class PointCloud;
@@ -62,8 +61,6 @@ class VolumeManager;
 
 class SceneParams {
  public:
-  ShadingSystem shadingsystem;
-
   /* Requested BVH layout.
    *
    * If it's not supported by the device, the widest one from supported ones
@@ -92,7 +89,6 @@ class SceneParams {
 
   SceneParams()
   {
-    shadingsystem = SHADINGSYSTEM_SVM;
     bvh_layout = BVH_LAYOUT_AUTO;
     bvh_type = BVH_TYPE_DYNAMIC;
     use_bvh_spatial_split = false;
@@ -109,7 +105,7 @@ class SceneParams {
   bool modified(const SceneParams &params) const
   {
     return !(
-        shadingsystem == params.shadingsystem && bvh_layout == params.bvh_layout &&
+        bvh_layout == params.bvh_layout &&
         bvh_type == params.bvh_type && use_bvh_spatial_split == params.use_bvh_spatial_split &&
         use_bvh_compact_structure == params.use_bvh_compact_structure &&
         use_bvh_unaligned_nodes == params.use_bvh_unaligned_nodes &&
@@ -165,7 +161,6 @@ class Scene : public NodeOwner {
   /* data managers */
   unique_ptr<ImageManager> image_manager;
   unique_ptr<LightManager> light_manager;
-  unique_ptr<OSLManager> osl_manager;
   unique_ptr<ShaderManager> shader_manager;
   unique_ptr<GeometryManager> geometry_manager;
   unique_ptr<ObjectManager> object_manager;

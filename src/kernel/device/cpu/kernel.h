@@ -23,9 +23,6 @@ struct KernelData;
 KernelGlobalsCPU *kernel_globals_create();
 void kernel_globals_free(KernelGlobalsCPU *kg);
 
-void *kernel_osl_memory(const KernelGlobalsCPU *kg);
-bool kernel_osl_use(const KernelGlobalsCPU *kg);
-
 void kernel_const_copy(KernelGlobalsCPU *kg, const char *name, void *host, const size_t size);
 void kernel_global_memory_copy(KernelGlobalsCPU *kg,
                                const char *name,

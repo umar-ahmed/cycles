@@ -143,9 +143,6 @@ enum SamplingPattern {
  * NOTE: State (both main and shadow) stores a limited subset of this enum, limited to bits in
  * the PATH_RAY_VISIBILITY_ALL (but it is not checked at compile time).
  *
- * NOTE: Both PathRayVisibilityFlag and PathRayFlag flags are packed into ShaderGlobals::raytype.
- * Keep in sync with the raytype mapping in the osl.cpp OSLManager::shading_system_init().
- *
  * NOTE: Recalculated after a surface bounce. */
 enum PathRayVisibilityFlag : uint32_t {
   PATH_RAY_VISIBILITY_NONE = 0,
@@ -170,7 +167,7 @@ enum PathRayVisibilityFlag : uint32_t {
 
   /* Set of all flags an object can be visible to.
    *
-   * NOTE: SHADOW_CATCHER and OSL macros below assume there are no more than 16 visibility bits. */
+   * NOTE: SHADOW_CATCHER macros below assume there are no more than 16 visibility bits. */
   PATH_RAY_VISIBILITY_OBJECT_ALL = (PATH_RAY_VISIBILITY_ALL | PATH_RAY_VISIBILITY_RAYCAST),
 
   /* Special flag to tag unaligned BVH nodes.
@@ -193,9 +190,6 @@ using PathRayVisibility = uint32_t;
 enum PathRayFlag : uint32_t {
   PATH_RAY_FLAG_NONE = 0,
 
-  /* NOTE: These are the bits that have to be packed into the high word of OSL's raytype and that
-   * are actually checked by the OSL integration. */
-
   PATH_RAY_REFLECT = (1U << 0U),
   PATH_RAY_SINGULAR = (1U << 1U),
   PATH_RAY_TRANSPARENT = (1U << 2U),
@@ -207,9 +201,6 @@ enum PathRayFlag : uint32_t {
 
   /* Path and shader is being evaluated for direct lighting emission. */
   PATH_RAY_EMISSION = (1U << 5U),
-
-  /* NOTE: Some of these bits might be packed into the OSL's raytype (up to 16 bit in total for the
-   * path flag), but their presence is not important as it is not checked. */
 
   /* Surface had transmission component at previous bounce. Used for light tree
    * traversal and culling to be consistent with MIS PDF at the next bounce. */
@@ -318,22 +309,6 @@ static_assert(PATH_RAY_VISIBILITY_OBJECT_ALL <= 0xffff);
 
 #define SHADOW_CATCHER_OBJECT_VISIBILITY(is_shadow_catcher, visibility) \
   (((is_shadow_catcher) ? SHADOW_CATCHER_VISIBILITY_SHIFT(visibility) : 0) | uint32_t(visibility))
-
-/* Helpers to pack and unpack path information into a single 32bit integer.
- *
- * The packed result is stored in the OSL's ShaderGlobals::raytype. It is used by the raytype()
- * OSL function in shaders, as well as attribute fetching functionality.
- *
- * Note that while the entire PathRayVisibilityFlag flags are stored in the rayrtype, only part of
- * the PathRayFlag is stored. */
-
-static_assert(PATH_RAY_VISIBILITY_OBJECT_ALL <= 0xffff);
-
-#define OSL_RAYTYPE_PACK(visibility, path_flag) \
-  (int((uint32_t((path_flag) & 0xffff) << 16) | uint32_t((visibility) & 0xffff)))
-
-#define OSL_RAYTYPE_TO_VISIBILITY(raytype) ((raytype) & 0xffff)
-#define OSL_RAYTYPE_TO_PARTIAL_PATH_FLAG(raytype) ((raytype) >> 16)
 
 /* Closure Label */
 

@@ -34,7 +34,6 @@ class TextureMapping {
                const SVMStackOffset offset_out,
                ShaderNode *node);
   int compile(SVMCompiler &compiler, ShaderInput *vector_in);
-  void compile(OSLCompiler &compiler);
 
   SVMStackOffset compile_begin(SVMCompiler &compiler, ShaderInput *vector_in, ShaderNode *node);
   void compile_end(SVMCompiler &compiler,
@@ -958,7 +957,7 @@ class PrincipledVolumeNode : public VolumeNode {
   NODE_SOCKET_API(float, temperature)
 };
 
-/* Interface between the I/O sockets and the SVM/OSL backend. */
+/* Interface between the I/O sockets and the SVM backend. */
 class PrincipledHairBsdfNode : public BsdfBaseNode {
  public:
   SHADER_NODE_CLASS(PrincipledHairBsdfNode)
@@ -1679,7 +1678,6 @@ class CurvesNode : public ShaderNode {
   using ShaderNode::constant_fold;
   void constant_fold(const ConstantFolder &folder, ShaderInput *value_in);
   void compile(SVMCompiler &compiler, ShaderInput *value_in, ShaderOutput *value_out);
-  void compile(OSLCompiler &compiler, const char *name);
   ShaderNodeType shader_node_type() const override
   {
     return NODE_CURVES;
@@ -1731,64 +1729,6 @@ class SetNormalNode : public ShaderNode {
   {
     return NODE_CLOSURE_SET_NORMAL;
   }
-};
-
-class OSLNode final : public ShaderNode {
- public:
-  static OSLNode *create(ShaderGraph *graph,
-                         const size_t num_inputs,
-                         const OSLNode *from = nullptr);
-  ~OSLNode() override;
-
-  static void operator delete(void *ptr)
-  {
-    /* Override delete operator to silence new-delete-type-mismatch ASAN warnings
-     * regarding size mismatch in the destructor. This is intentional as we allocate
-     * extra space at the end of the node. */
-    ::operator delete(ptr);
-  }
-  static void operator delete(void * /*unused*/, void * /*unused*/)
-  {
-    /* Deliberately empty placement delete operator, to avoid MSVC warning C4291. */
-  }
-
-  ShaderNode *clone(ShaderGraph *graph) const override;
-
-  void attributes(Shader *shader, AttributeRequestSet *attributes) override;
-
-  char *input_default_value();
-  void add_input(ustring name, SocketType::Type type, const int flags = 0);
-  void add_output(ustring name, SocketType::Type type);
-
-  SHADER_NODE_NO_CLONE_CLASS(OSLNode)
-
-  bool has_surface_emission() override
-  {
-    return has_emission;
-  }
-
-  /* Ideally we could better detect this, but we can't query this now. */
-  bool has_spatial_varying() override
-  {
-    return true;
-  }
-  bool has_volume_support() override
-  {
-    return true;
-  }
-  uint64_t get_feature() override
-  {
-    return ShaderNode::get_feature() | KERNEL_FEATURE_NODE_RAYTRACE;
-  }
-
-  bool equals(const ShaderNode & /*other*/) override
-  {
-    return false;
-  }
-
-  string filepath;
-  string bytecode_hash;
-  bool has_emission;
 };
 
 class NormalMapNode : public ShaderNode {

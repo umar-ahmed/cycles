@@ -8,10 +8,7 @@
 #include "kernel/closure/bsdf_ashikhmin_velvet.h"
 #include "kernel/closure/bsdf_diffuse.h"
 #include "kernel/closure/bsdf_oren_nayar.h"
-#include "kernel/closure/bsdf_phong_ramp.h"
-#include "kernel/closure/bsdf_diffuse_ramp.h"
 #include "kernel/closure/bsdf_microfacet.h"
-#include "kernel/closure/bsdf_burley.h"
 #include "kernel/closure/bsdf_sheen.h"
 #include "kernel/closure/bsdf_transparent.h"
 #include "kernel/closure/bsdf_ray_portal.h"
@@ -194,7 +191,7 @@ ccl_device_inline int bsdf_sample(KernelGlobals kg,
       *sampled_roughness = one_float2();
       *eta = 1.0f;
       break;
-#if defined(__SVM__) || defined(__OSL__)
+#ifdef __SVM__
     case CLOSURE_BSDF_OREN_NAYAR_ID:
       label = bsdf_oren_nayar_sample(
           sc, Ng, sd->wi, rand_xy, eval, wo, pdf, sampled_roughness, eta);
@@ -203,22 +200,6 @@ ccl_device_inline int bsdf_sample(KernelGlobals kg,
       label = bsdf_rough_translucent_sample(
           sc, Ng, sd->wi, rand_xy, eval, wo, pdf, sampled_roughness, eta);
       break;
-#  ifdef __OSL__
-    case CLOSURE_BSDF_BURLEY_ID:
-      label = bsdf_burley_sample(sc, Ng, sd->wi, rand_xy, eval, wo, pdf);
-      *sampled_roughness = one_float2();
-      *eta = 1.0f;
-      break;
-    case CLOSURE_BSDF_PHONG_RAMP_ID:
-      label = bsdf_phong_ramp_sample(sc, Ng, sd->wi, rand_xy, eval, wo, pdf, sampled_roughness);
-      *eta = 1.0f;
-      break;
-    case CLOSURE_BSDF_DIFFUSE_RAMP_ID:
-      label = bsdf_diffuse_ramp_sample(sc, Ng, sd->wi, rand_xy, eval, wo, pdf);
-      *sampled_roughness = one_float2();
-      *eta = 1.0f;
-      break;
-#  endif
     case CLOSURE_BSDF_TRANSLUCENT_ID:
       label = bsdf_translucent_sample(sc, Ng, sd->wi, rand_xy, eval, wo, pdf);
       *sampled_roughness = one_float2();
@@ -349,21 +330,6 @@ ccl_device_inline void bsdf_roughness_eta(const ccl_private ShaderClosure *sc,
       *roughness = one_float2();
       *eta = 1.0f;
       break;
-#  ifdef __OSL__
-    case CLOSURE_BSDF_BURLEY_ID:
-      *roughness = one_float2();
-      *eta = 1.0f;
-      break;
-    case CLOSURE_BSDF_PHONG_RAMP_ID:
-      alpha = phong_ramp_exponent_to_roughness(((const ccl_private PhongRampBsdf *)sc)->exponent);
-      *roughness = make_float2(alpha, alpha);
-      *eta = 1.0f;
-      break;
-    case CLOSURE_BSDF_DIFFUSE_RAMP_ID:
-      *roughness = one_float2();
-      *eta = 1.0f;
-      break;
-#  endif
     case CLOSURE_BSDF_TRANSLUCENT_ID:
       *roughness = one_float2();
       *eta = 1.0f;
@@ -458,17 +424,6 @@ ccl_device_inline int bsdf_label(const KernelGlobals kg,
     case CLOSURE_BSDF_OREN_NAYAR_ID:
       label = LABEL_REFLECT | LABEL_DIFFUSE;
       break;
-#  ifdef __OSL__
-    case CLOSURE_BSDF_BURLEY_ID:
-      label = LABEL_REFLECT | LABEL_DIFFUSE;
-      break;
-    case CLOSURE_BSDF_PHONG_RAMP_ID:
-      label = LABEL_REFLECT | LABEL_GLOSSY;
-      break;
-    case CLOSURE_BSDF_DIFFUSE_RAMP_ID:
-      label = LABEL_REFLECT | LABEL_DIFFUSE;
-      break;
-#  endif
     case CLOSURE_BSDF_TRANSLUCENT_ID:
     case CLOSURE_BSDF_ROUGH_TRANSLUCENT_ID:
       label = LABEL_TRANSMIT | LABEL_DIFFUSE;
@@ -565,24 +520,13 @@ ccl_device
     case CLOSURE_BSDF_DIFFUSE_ID:
       eval = bsdf_diffuse_eval(sc, sd->wi, wo, pdf);
       break;
-#if defined(__SVM__) || defined(__OSL__)
+#ifdef __SVM__
     case CLOSURE_BSDF_OREN_NAYAR_ID:
       eval = bsdf_oren_nayar_eval(sc, sd->wi, wo, pdf);
       break;
     case CLOSURE_BSDF_ROUGH_TRANSLUCENT_ID:
       eval = bsdf_rough_translucent_eval(sc, sd->wi, wo, pdf);
       break;
-#  ifdef __OSL__
-    case CLOSURE_BSDF_BURLEY_ID:
-      eval = bsdf_burley_eval(sc, sd->wi, wo, pdf);
-      break;
-    case CLOSURE_BSDF_PHONG_RAMP_ID:
-      eval = bsdf_phong_ramp_eval(sc, sd->wi, wo, pdf);
-      break;
-    case CLOSURE_BSDF_DIFFUSE_RAMP_ID:
-      eval = bsdf_diffuse_ramp_eval(sc, sd->wi, wo, pdf);
-      break;
-#  endif
     case CLOSURE_BSDF_TRANSLUCENT_ID:
       eval = bsdf_translucent_eval(sc, sd->wi, wo, pdf);
       break;
@@ -661,7 +605,7 @@ ccl_device
 ccl_device void bsdf_blur(ccl_private ShaderClosure *sc, const float roughness)
 {
   /* TODO: do we want to blur volume closures? */
-#if defined(__SVM__) || defined(__OSL__)
+#ifdef __SVM__
   switch (sc->type) {
     case CLOSURE_BSDF_MICROFACET_GGX_ID:
     case CLOSURE_BSDF_MICROFACET_GGX_REFRACTION_ID:
@@ -706,7 +650,7 @@ ccl_device_inline Spectrum bsdf_albedo(KernelGlobals kg,
    * adjustment in here, the sample_weight should also be reduced accordingly.
    * TODO(lukas): Consider calling this function to determine the sample_weight? Would be a bit of
    * extra overhead though. */
-#if defined(__SVM__) || defined(__OSL__)
+#ifdef __SVM__
   if (CLOSURE_IS_BSDF_MICROFACET(sc->type)) {
     albedo = bsdf_microfacet_estimate_albedo(
         kg, sd->wi, (const ccl_private MicrofacetBsdf *)sc, reflection, transmission);

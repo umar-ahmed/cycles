@@ -23,10 +23,6 @@ set(LIB
   cycles_util
 )
 
-if(WITH_CYCLES_OSL)
-  list(APPEND LIB cycles_kernel_osl)
-endif()
-
 if(CYCLES_STANDALONE_REPOSITORY)
   list(APPEND LIB extern_sky)
 else()
@@ -131,8 +127,7 @@ if(WITH_CYCLES_PRECOMPUTE)
   target_link_libraries(cycles_precompute
     PRIVATE cycles_util
     PRIVATE bf::dependencies::openimageio
-    PRIVATE bf::dependencies::optional::tbb
-    PRIVATE bf::dependencies::optional::osl)
+    PRIVATE bf::dependencies::optional::tbb)
 
   if(NOT CYCLES_STANDALONE_REPOSITORY)
     target_link_libraries(cycles_precompute

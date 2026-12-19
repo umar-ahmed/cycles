@@ -15,7 +15,6 @@
 #include "scene/integrator.h"
 #include "scene/light.h"
 #include "scene/mesh.h"
-#include "scene/osl.h"
 #include "scene/scene.h"
 #include "scene/shader_nodes.h"
 #include "scene/svm.h"
@@ -230,14 +229,6 @@ void TextureMapping::compile_end(SVMCompiler &compiler,
 {
   if (!skip()) {
     compiler.stack_clear_offset(vector_in, vector_offset);
-  }
-}
-
-void TextureMapping::compile(OSLCompiler &compiler)
-{
-  if (!skip()) {
-    compiler.parameter("mapping", compute_transform());
-    compiler.parameter("use_mapping", 1);
   }
 }
 
@@ -492,52 +483,6 @@ void ImageTextureNode::compile(SVMCompiler &compiler)
   tex_mapping.compile_end(compiler, vector_in, vector_offset);
 }
 
-void ImageTextureNode::compile(OSLCompiler &compiler)
-{
-
-  tex_mapping.compile(compiler);
-
-  if (handle.empty()) {
-    cull_tiles(compiler.scene, compiler.current_graph);
-    ImageManager *image_manager = compiler.scene->image_manager.get();
-    const bool use_cache = image_manager->get_use_texture_cache();
-
-    if (!use_cache) {
-      cull_tiles(compiler.scene, compiler.current_graph);
-    }
-
-    handle = image_manager->add_image(filename.string(), image_params(), tiles);
-
-    if (use_cache && !tiles.empty() && !image_manager->get_auto_texture_cache()) {
-      if (!handle.all_udim_tiled(*compiler.progress)) {
-        cull_tiles(compiler.scene, compiler.current_graph);
-        handle = image_manager->add_image(filename.string(), image_params(), tiles);
-      }
-    }
-  }
-
-  const ImageMetaData metadata = handle.metadata(*compiler.progress);
-  const bool is_float = metadata.is_float();
-  const bool compress_as_srgb = metadata.is_compressible_as_srgb;
-
-  compiler.parameter_texture("filename", handle);
-
-  const bool unassociate_alpha = !(ColorSpaceManager::colorspace_is_data(colorspace) ||
-                                   alpha_type == IMAGE_ALPHA_CHANNEL_PACKED ||
-                                   alpha_type == IMAGE_ALPHA_IGNORE);
-
-  compiler.parameter(this, "projection");
-  compiler.parameter(this, "projection_blend");
-  compiler.parameter("compress_as_srgb", compress_as_srgb);
-  compiler.parameter("ignore_alpha", alpha_type == IMAGE_ALPHA_IGNORE);
-  compiler.parameter("unassociate_alpha", !output("Alpha")->links.empty() && unassociate_alpha);
-  compiler.parameter("is_float", is_float);
-  compiler.parameter(this, "interpolation");
-  compiler.parameter(this, "extension");
-
-  compiler.add(this, "node_image_texture");
-}
-
 /* Environment Texture */
 
 NODE_DEFINE(EnvironmentTextureNode)
@@ -661,28 +606,6 @@ void EnvironmentTextureNode::compile(SVMCompiler &compiler)
                     });
 
   tex_mapping.compile_end(compiler, vector_in, vector_offset);
-}
-
-void EnvironmentTextureNode::compile(OSLCompiler &compiler)
-{
-  if (handle.empty()) {
-    ImageManager *image_manager = compiler.scene->image_manager.get();
-    handle = image_manager->add_image(filename.string(), image_params());
-  }
-
-  tex_mapping.compile(compiler);
-
-  const ImageMetaData metadata = handle.metadata(*compiler.progress);
-  const bool is_float = metadata.is_float();
-  const bool compress_as_srgb = metadata.is_compressible_as_srgb;
-
-  compiler.parameter_texture("filename", handle);
-  compiler.parameter(this, "projection");
-  compiler.parameter(this, "interpolation");
-  compiler.parameter("compress_as_srgb", compress_as_srgb);
-  compiler.parameter("ignore_alpha", alpha_type == IMAGE_ALPHA_IGNORE);
-  compiler.parameter("is_float", is_float);
-  compiler.add(this, "node_environment_texture");
 }
 
 /* Sky Texture */
@@ -1069,62 +992,6 @@ void SkyTextureNode::compile(SVMCompiler &compiler)
   tex_mapping.compile_end(compiler, vector_in, vector_offset);
 }
 
-void SkyTextureNode::compile(OSLCompiler &compiler)
-{
-  tex_mapping.compile(compiler);
-  SunSky sunsky = {};
-
-  if (sky_type == NODE_SKY_PREETHAM) {
-    sky_texture_precompute_preetham(&sunsky, sun_direction, turbidity);
-  }
-  else if (sky_type == NODE_SKY_HOSEK) {
-    sky_texture_precompute_hosek(&sunsky, sun_direction, turbidity, ground_albedo);
-  }
-  else {
-    sky_texture_precompute_nishita(&sunsky,
-                                   sky_type == NODE_SKY_MULTIPLE_SCATTERING,
-                                   sun_disc,
-                                   get_sun_size(),
-                                   sun_intensity,
-                                   sun_elevation,
-                                   sun_rotation,
-                                   altitude,
-                                   air_density,
-                                   aerosol_density,
-                                   ozone_density);
-    /* Sky texture image parameters */
-    ImageManager *image_manager = compiler.scene->image_manager.get();
-    ImageParams impar;
-    impar.interpolation = INTERPOLATION_LINEAR;
-    impar.extension = EXTENSION_EXTEND;
-
-    /* Precompute sky texture */
-    {
-      unique_ptr<SkyLoader> loader = make_unique<SkyLoader>(sky_type ==
-                                                                NODE_SKY_MULTIPLE_SCATTERING,
-                                                            sun_elevation,
-                                                            altitude,
-                                                            air_density,
-                                                            aerosol_density,
-                                                            ozone_density);
-      handle = image_manager->add_image(std::move(loader), impar);
-    }
-
-    compiler.parameter_texture("filename", handle);
-  }
-
-  compiler.parameter(this, "sky_type");
-  compiler.parameter("theta", sunsky.theta);
-  compiler.parameter("phi", sunsky.phi);
-  compiler.parameter_color("radiance",
-                           make_float3(sunsky.radiance_x, sunsky.radiance_y, sunsky.radiance_z));
-  compiler.parameter_array("config_x", sunsky.config_x, 9);
-  compiler.parameter_array("config_y", sunsky.config_y, 9);
-  compiler.parameter_array("config_z", sunsky.config_z, 9);
-  compiler.parameter_array("nishita_data", sunsky.nishita_data, 11);
-  compiler.add(this, "node_sky_texture");
-}
-
 /* Gradient Texture */
 
 NODE_DEFINE(GradientTextureNode)
@@ -1168,14 +1035,6 @@ void GradientTextureNode::compile(SVMCompiler &compiler)
                     });
 
   tex_mapping.compile_end(compiler, vector_in, vector_offset);
-}
-
-void GradientTextureNode::compile(OSLCompiler &compiler)
-{
-  tex_mapping.compile(compiler);
-
-  compiler.parameter(this, "gradient_type");
-  compiler.add(this, "node_gradient_texture");
 }
 
 /* Noise Texture */
@@ -1249,15 +1108,6 @@ void NoiseTextureNode::compile(SVMCompiler &compiler)
   tex_mapping.compile_end(compiler, vector_in, vector_stack_offset);
 }
 
-void NoiseTextureNode::compile(OSLCompiler &compiler)
-{
-  tex_mapping.compile(compiler);
-  compiler.parameter(this, "dimensions");
-  compiler.parameter(this, "type");
-  compiler.parameter(this, "use_normalize");
-  compiler.add(this, "node_noise_texture");
-}
-
 /* Gabor Texture */
 
 NODE_DEFINE(GaborTextureNode)
@@ -1309,13 +1159,6 @@ void GaborTextureNode::compile(SVMCompiler &compiler)
                     });
 
   tex_mapping.compile_end(compiler, vector_in, vector_stack_offset);
-}
-
-void GaborTextureNode::compile(OSLCompiler &compiler)
-{
-  tex_mapping.compile(compiler);
-  compiler.parameter(this, "type");
-  compiler.add(this, "node_gabor_texture");
 }
 
 /* Voronoi Texture */
@@ -1402,17 +1245,6 @@ void VoronoiTextureNode::compile(SVMCompiler &compiler)
   tex_mapping.compile_end(compiler, vector_in, vector_stack_offset);
 }
 
-void VoronoiTextureNode::compile(OSLCompiler &compiler)
-{
-  tex_mapping.compile(compiler);
-
-  compiler.parameter(this, "dimensions");
-  compiler.parameter(this, "feature");
-  compiler.parameter(this, "metric");
-  compiler.parameter(this, "use_normalize");
-  compiler.add(this, "node_voronoi_texture");
-}
-
 /* IES Light */
 
 NODE_DEFINE(IESLightNode)
@@ -1488,17 +1320,6 @@ void IESLightNode::compile(SVMCompiler &compiler)
   tex_mapping.compile_end(compiler, vector_in, vector_offset);
 }
 
-void IESLightNode::compile(OSLCompiler &compiler)
-{
-  light_manager = compiler.scene->light_manager.get();
-  get_slot();
-
-  tex_mapping.compile(compiler);
-
-  compiler.parameter_texture_ies("filename", slot);
-  compiler.add(this, "node_ies_light");
-}
-
 /* White Noise Texture */
 
 NODE_DEFINE(WhiteNoiseTextureNode)
@@ -1534,12 +1355,6 @@ void WhiteNoiseTextureNode::compile(SVMCompiler &compiler)
                         .value_offset = compiler.output("Value"),
                         .color_offset = compiler.output("Color"),
                     });
-}
-
-void WhiteNoiseTextureNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "dimensions");
-  compiler.add(this, "node_white_noise_texture");
 }
 
 /* Wave Texture */
@@ -1618,18 +1433,6 @@ void WaveTextureNode::compile(SVMCompiler &compiler)
   tex_mapping.compile_end(compiler, vector_in, vector_offset);
 }
 
-void WaveTextureNode::compile(OSLCompiler &compiler)
-{
-  tex_mapping.compile(compiler);
-
-  compiler.parameter(this, "wave_type");
-  compiler.parameter(this, "bands_direction");
-  compiler.parameter(this, "rings_direction");
-  compiler.parameter(this, "profile");
-
-  compiler.add(this, "node_wave_texture");
-}
-
 /* Magic Texture */
 
 NODE_DEFINE(MagicTextureNode)
@@ -1671,14 +1474,6 @@ void MagicTextureNode::compile(SVMCompiler &compiler)
   tex_mapping.compile_end(compiler, vector_in, vector_offset);
 }
 
-void MagicTextureNode::compile(OSLCompiler &compiler)
-{
-  tex_mapping.compile(compiler);
-
-  compiler.parameter(this, "depth");
-  compiler.add(this, "node_magic_texture");
-}
-
 /* Checker Texture */
 
 NODE_DEFINE(CheckerTextureNode)
@@ -1717,13 +1512,6 @@ void CheckerTextureNode::compile(SVMCompiler &compiler)
                     });
 
   tex_mapping.compile_end(compiler, vector_in, vector_offset);
-}
-
-void CheckerTextureNode::compile(OSLCompiler &compiler)
-{
-  tex_mapping.compile(compiler);
-
-  compiler.add(this, "node_checker_texture");
 }
 
 /* Brick Texture */
@@ -1788,17 +1576,6 @@ void BrickTextureNode::compile(SVMCompiler &compiler)
   tex_mapping.compile_end(compiler, vector_in, vector_offset);
 }
 
-void BrickTextureNode::compile(OSLCompiler &compiler)
-{
-  tex_mapping.compile(compiler);
-
-  compiler.parameter(this, "offset");
-  compiler.parameter(this, "offset_frequency");
-  compiler.parameter(this, "squash");
-  compiler.parameter(this, "squash_frequency");
-  compiler.add(this, "node_brick_texture");
-}
-
 /* Normal */
 
 NODE_DEFINE(NormalNode)
@@ -1829,12 +1606,6 @@ void NormalNode::compile(SVMCompiler &compiler)
                         .direction_y = direction.y,
                         .direction_z = direction.z,
                     });
-}
-
-void NormalNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "direction");
-  compiler.add(this, "node_normal");
 }
 
 /* Mapping */
@@ -1887,12 +1658,6 @@ void MappingNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void MappingNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "mapping_type");
-  compiler.add(this, "node_mapping");
-}
-
 /* RGBToBW */
 
 NODE_DEFINE(RGBToBWNode)
@@ -1924,11 +1689,6 @@ void RGBToBWNode::compile(SVMCompiler &compiler)
                         .from_offset = compiler.input_link("Color"),
                         .to_offset = compiler.output("Val"),
                     });
-}
-
-void RGBToBWNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_rgb_to_bw");
 }
 
 /* Convert */
@@ -2145,34 +1905,6 @@ void ConvertNode::compile(SVMCompiler &compiler)
   }
 }
 
-void ConvertNode::compile(OSLCompiler &compiler)
-{
-  /* proxy nodes should have been removed at this point */
-  assert(special_type != SHADER_SPECIAL_TYPE_PROXY);
-
-  if (from == SocketType::FLOAT) {
-    compiler.add(this, "node_convert_from_float");
-  }
-  else if (from == SocketType::INT) {
-    compiler.add(this, "node_convert_from_int");
-  }
-  else if (from == SocketType::COLOR) {
-    compiler.add(this, "node_convert_from_color");
-  }
-  else if (from == SocketType::VECTOR) {
-    compiler.add(this, "node_convert_from_vector");
-  }
-  else if (from == SocketType::POINT) {
-    compiler.add(this, "node_convert_from_point");
-  }
-  else if (from == SocketType::NORMAL) {
-    compiler.add(this, "node_convert_from_normal");
-  }
-  else {
-    assert(0);
-  }
-}
-
 /* Base type for all closure-type nodes */
 
 BsdfBaseNode::BsdfBaseNode(const NodeType *node_type) : ShaderNode(node_type)
@@ -2222,11 +1954,6 @@ template<typename T> void BsdfNode::compile(SVMCompiler &compiler, const T &data
           .mix_weight_offset = compiler.closure_mix_weight_offset(),
       },
       data);
-}
-
-void BsdfNode::compile(OSLCompiler & /*compiler*/)
-{
-  assert(0);
 }
 
 /* Metallic BSDF Closure */
@@ -2326,13 +2053,6 @@ void MetallicBsdfNode::compile(SVMCompiler &compiler)
       });
 }
 
-void MetallicBsdfNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "distribution");
-  compiler.parameter(this, "fresnel_type");
-  compiler.add(this, "node_metallic_bsdf");
-}
-
 /* Glossy BSDF Closure */
 
 NODE_DEFINE(GlossyBsdfNode)
@@ -2408,12 +2128,6 @@ void GlossyBsdfNode::compile(SVMCompiler &compiler)
                         .normal_offset = compiler.input_link("Normal"),
                         .tangent_offset = compiler.input_link("Tangent"),
                     });
-}
-
-void GlossyBsdfNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "distribution");
-  compiler.add(this, "node_glossy_bsdf");
 }
 
 /* Glass BSDF Closure */
@@ -2495,12 +2209,6 @@ void GlassBsdfNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void GlassBsdfNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "distribution");
-  compiler.add(this, "node_glass_bsdf");
-}
-
 /* Refraction BSDF Closure */
 
 NODE_DEFINE(RefractionBsdfNode)
@@ -2541,12 +2249,6 @@ void RefractionBsdfNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void RefractionBsdfNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "distribution");
-  compiler.add(this, "node_refraction_bsdf");
-}
-
 /* Toon BSDF Closure */
 
 NODE_DEFINE(ToonBsdfNode)
@@ -2585,12 +2287,6 @@ void ToonBsdfNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void ToonBsdfNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "component");
-  compiler.add(this, "node_toon_bsdf");
-}
-
 /* Sheen BSDF Closure */
 
 NODE_DEFINE(SheenBsdfNode)
@@ -2627,12 +2323,6 @@ void SheenBsdfNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void SheenBsdfNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "distribution");
-  compiler.add(this, "node_sheen_bsdf");
-}
-
 /* Diffuse BSDF Closure */
 
 NODE_DEFINE(DiffuseBsdfNode)
@@ -2660,11 +2350,6 @@ void DiffuseBsdfNode::compile(SVMCompiler &compiler)
                     SVMNodeDiffuseBsdfData{.color = compiler.input_float3("Color"),
                                            .roughness = compiler.input_float("Roughness"),
                                            .normal_offset = compiler.input_link("Normal")});
-}
-
-void DiffuseBsdfNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_diffuse_bsdf");
 }
 
 /* Disney principled BSDF Closure */
@@ -2939,13 +2624,6 @@ void PrincipledBsdfNode::compile(SVMCompiler &compiler)
       });
 }
 
-void PrincipledBsdfNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "distribution");
-  compiler.parameter(this, "subsurface_method");
-  compiler.add(this, "node_principled_bsdf");
-}
-
 bool PrincipledBsdfNode::has_bssrdf_bump()
 {
   return has_surface_bssrdf() && has_bump();
@@ -2979,11 +2657,6 @@ void TranslucentBsdfNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void TranslucentBsdfNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_translucent_bsdf");
-}
-
 /* Transparent BSDF Closure */
 
 NODE_DEFINE(TransparentBsdfNode)
@@ -3006,11 +2679,6 @@ TransparentBsdfNode::TransparentBsdfNode() : BsdfNode(get_node_type())
 void TransparentBsdfNode::compile(SVMCompiler &compiler)
 {
   BsdfNode::compile(compiler, SVMNodeSimpleBsdfData{});
-}
-
-void TransparentBsdfNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_transparent_bsdf");
 }
 
 /* Ray Portal BSDF Closure */
@@ -3042,11 +2710,6 @@ void RayPortalBsdfNode::compile(SVMCompiler &compiler)
                         .direction = compiler.input_float3("Direction"),
                         .position_offset = compiler.input_link("Position"),
                     });
-}
-
-void RayPortalBsdfNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_ray_portal_bsdf");
 }
 
 /* Subsurface Scattering Closure */
@@ -3095,13 +2758,6 @@ void SubsurfaceScatteringNode::compile(SVMCompiler &compiler)
                         .roughness = compiler.input_float("Roughness"),
                         .normal_offset = compiler.input_link("Normal"),
                     });
-}
-
-void SubsurfaceScatteringNode::compile(OSLCompiler &compiler)
-{
-  closure = method;
-  compiler.parameter(this, "method");
-  compiler.add(this, "node_subsurface_scattering");
 }
 
 bool SubsurfaceScatteringNode::has_bssrdf_bump()
@@ -3157,11 +2813,6 @@ void EmissionNode::compile(SVMCompiler &compiler)
                     SVMNodeClosureEmission{
                         .mix_weight_offset = compiler.closure_mix_weight_offset(),
                     });
-}
-
-void EmissionNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_emission");
 }
 
 void EmissionNode::constant_fold(const ConstantFolder &folder)
@@ -3220,11 +2871,6 @@ void BackgroundNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void BackgroundNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_background");
-}
-
 void BackgroundNode::constant_fold(const ConstantFolder &folder)
 {
 
@@ -3264,11 +2910,6 @@ void HoldoutNode::compile(SVMCompiler &compiler)
                     SVMNodeClosureHoldout{
                         .mix_weight_offset = compiler.closure_mix_weight_offset(),
                     });
-}
-
-void HoldoutNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_holdout");
 }
 
 /* Ambient Occlusion */
@@ -3315,14 +2956,6 @@ void AmbientOcclusionNode::compile(SVMCompiler &compiler)
                         .out_ao_offset = compiler.output("AO"),
                         .out_color_offset = compiler.output("Color"),
                     });
-}
-
-void AmbientOcclusionNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "samples");
-  compiler.parameter(this, "inside");
-  compiler.parameter(this, "only_local");
-  compiler.add(this, "node_ambient_occlusion");
 }
 
 /* Volume Closure */
@@ -3376,11 +3009,6 @@ void VolumeNode::compile(SVMCompiler &compiler)
   compile(compiler, nullptr, nullptr, nullptr);
 }
 
-void VolumeNode::compile(OSLCompiler & /*compiler*/)
-{
-  assert(0);
-}
-
 /* Absorption Volume Closure */
 
 NODE_DEFINE(AbsorptionVolumeNode)
@@ -3404,11 +3032,6 @@ AbsorptionVolumeNode::AbsorptionVolumeNode() : VolumeNode(get_node_type())
 void AbsorptionVolumeNode::compile(SVMCompiler &compiler)
 {
   VolumeNode::compile(compiler, input("Density"));
-}
-
-void AbsorptionVolumeNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_absorption_volume");
 }
 
 /* Scatter Volume Closure */
@@ -3474,12 +3097,6 @@ void ScatterVolumeNode::compile(SVMCompiler &compiler)
       assert(false);
       break;
   }
-}
-
-void ScatterVolumeNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "phase");
-  compiler.add(this, "node_scatter_volume");
 }
 
 /* Volume Coefficients Closure */
@@ -3574,12 +3191,6 @@ void VolumeCoefficientsNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void VolumeCoefficientsNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "phase");
-  compiler.add(this, "node_volume_coefficients");
-}
-
 /* Principled Volume Closure */
 
 NODE_DEFINE(PrincipledVolumeNode)
@@ -3668,15 +3279,6 @@ void PrincipledVolumeNode::compile(SVMCompiler &compiler)
           .attr_temperature = (int)compiler.attribute_standard(temperature_attribute),
           .mix_weight_offset = compiler.closure_mix_weight_offset(),
       });
-}
-
-void PrincipledVolumeNode::compile(OSLCompiler &compiler)
-{
-  density_attribute = Attribute::osl_name(density_attribute);
-  color_attribute = Attribute::osl_name(color_attribute);
-  temperature_attribute = Attribute::osl_name(temperature_attribute);
-
-  compiler.add(this, "node_principled_volume");
 }
 
 /* Principled Hair BSDF Closure */
@@ -3805,14 +3407,6 @@ void PrincipledHairBsdfNode::compile(SVMCompiler &compiler)
       });
 }
 
-/* Prepares the input data for the OSL shader. */
-void PrincipledHairBsdfNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "model");
-  compiler.parameter(this, "parametrization");
-  compiler.add(this, "node_principled_hair_bsdf");
-}
-
 /* Hair BSDF Closure */
 
 NODE_DEFINE(HairBsdfNode)
@@ -3852,12 +3446,6 @@ void HairBsdfNode::compile(SVMCompiler &compiler)
                         .offset = compiler.input_float("Offset"),
                         .tangent_offset = compiler.input_link("Tangent"),
                     });
-}
-
-void HairBsdfNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "component");
-  compiler.add(this, "node_hair_bsdf");
 }
 
 /* Geometry */
@@ -4062,22 +3650,6 @@ void GeometryNode::compile(SVMCompiler &compiler)
       compiler.add_value_node(this, 0.0f, compiler.output("Random Per Island"));
     }
   }
-}
-
-void GeometryNode::compile(OSLCompiler &compiler)
-{
-  if (bump == SHADER_BUMP_DX) {
-    compiler.parameter("bump_offset", "dx");
-  }
-  else if (bump == SHADER_BUMP_DY) {
-    compiler.parameter("bump_offset", "dy");
-  }
-  else {
-    compiler.parameter("bump_offset", "center");
-  }
-  compiler.parameter("bump_filter_width", bump_filter_width);
-
-  compiler.add(this, "node_geometry");
 }
 
 /* TextureCoordinate */
@@ -4320,34 +3892,6 @@ void TextureCoordinateNode::compile(SVMCompiler &compiler)
   }
 }
 
-void TextureCoordinateNode::compile(OSLCompiler &compiler)
-{
-  if (bump == SHADER_BUMP_DX) {
-    compiler.parameter("bump_offset", "dx");
-  }
-  else if (bump == SHADER_BUMP_DY) {
-    compiler.parameter("bump_offset", "dy");
-  }
-  else {
-    compiler.parameter("bump_offset", "center");
-  }
-  compiler.parameter("bump_filter_width", bump_filter_width);
-
-  if (compiler.background) {
-    compiler.parameter("is_background", true);
-  }
-  if (compiler.output_type() == SHADER_TYPE_VOLUME) {
-    compiler.parameter("is_volume", true);
-  }
-  compiler.parameter(this, "use_transform");
-  const Transform ob_itfm = transform_inverse(ob_tfm);
-  compiler.parameter("object_itfm", ob_itfm);
-
-  compiler.parameter(this, "from_dupli");
-
-  compiler.add(this, "node_texture_coordinate");
-}
-
 /* UV Map */
 
 NODE_DEFINE(UVMapNode)
@@ -4432,24 +3976,6 @@ void UVMapNode::compile(SVMCompiler &compiler)
                         use_derivative);
     }
   }
-}
-
-void UVMapNode::compile(OSLCompiler &compiler)
-{
-  if (bump == SHADER_BUMP_DX) {
-    compiler.parameter("bump_offset", "dx");
-  }
-  else if (bump == SHADER_BUMP_DY) {
-    compiler.parameter("bump_offset", "dy");
-  }
-  else {
-    compiler.parameter("bump_offset", "center");
-  }
-  compiler.parameter("bump_filter_width", bump_filter_width);
-
-  compiler.parameter(this, "from_dupli");
-  compiler.parameter(this, "attribute");
-  compiler.add(this, "node_uv_map");
 }
 
 /* Light Path */
@@ -4637,11 +4163,6 @@ void LightPathNode::compile(SVMCompiler &compiler)
   }
 }
 
-void LightPathNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_light_path");
-}
-
 /* Light Falloff */
 
 NODE_DEFINE(LightFalloffNode)
@@ -4697,11 +4218,6 @@ void LightFalloffNode::compile(SVMCompiler &compiler)
                           .out_offset = compiler.output("Constant"),
                       });
   }
-}
-
-void LightFalloffNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_light_falloff");
 }
 
 /* Object Info */
@@ -4783,11 +4299,6 @@ void ObjectInfoNode::compile(SVMCompiler &compiler)
                           .out_offset = compiler.output("Random"),
                       });
   }
-}
-
-void ObjectInfoNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_object_info");
 }
 
 /* Particle Info */
@@ -4945,11 +4456,6 @@ void ParticleInfoNode::compile(SVMCompiler &compiler)
   }
 }
 
-void ParticleInfoNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_particle_info");
-}
-
 /* Hair Info */
 
 NODE_DEFINE(HairInfoNode)
@@ -5062,11 +4568,6 @@ void HairInfoNode::compile(SVMCompiler &compiler)
   }
 }
 
-void HairInfoNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_hair_info");
-}
-
 /* Point Info */
 
 NODE_DEFINE(PointInfoNode)
@@ -5129,11 +4630,6 @@ void PointInfoNode::compile(SVMCompiler &compiler)
                           .output_type = NODE_ATTR_OUTPUT_FLOAT,
                       });
   }
-}
-
-void PointInfoNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_point_info");
 }
 
 /* Volume Info */
@@ -5208,8 +4704,6 @@ void VolumeInfoNode::expand(ShaderGraph *graph)
 
 void VolumeInfoNode::compile(SVMCompiler & /*compiler*/) {}
 
-void VolumeInfoNode::compile(OSLCompiler & /*compiler*/) {}
-
 NODE_DEFINE(VertexColorNode)
 {
   NodeType *type = NodeType::add("vertex_color", create, NodeType::SHADER);
@@ -5257,8 +4751,6 @@ void VertexColorNode::expand(ShaderGraph *graph)
 
 void VertexColorNode::compile(SVMCompiler & /*compiler*/) {}
 
-void VertexColorNode::compile(OSLCompiler & /*compiler*/) {}
-
 /* Value */
 
 NODE_DEFINE(ValueNode)
@@ -5281,12 +4773,6 @@ void ValueNode::constant_fold(const ConstantFolder &folder)
 void ValueNode::compile(SVMCompiler &compiler)
 {
   compiler.add_value_node(this, value, compiler.output("Value"));
-}
-
-void ValueNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter("value_value", value);
-  compiler.add(this, "node_value");
 }
 
 /* Color */
@@ -5317,13 +4803,6 @@ void ColorNode::compile(SVMCompiler &compiler)
   }
 }
 
-void ColorNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter_color("color_value", value);
-
-  compiler.add(this, "node_value");
-}
-
 /* Add Closure */
 
 NODE_DEFINE(AddClosureNode)
@@ -5345,11 +4824,6 @@ AddClosureNode::AddClosureNode() : ShaderNode(get_node_type())
 void AddClosureNode::compile(SVMCompiler & /*compiler*/)
 {
   /* handled in the SVM compiler */
-}
-
-void AddClosureNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_add_closure");
 }
 
 void AddClosureNode::constant_fold(const ConstantFolder &folder)
@@ -5389,11 +4863,6 @@ MixClosureNode::MixClosureNode() : ShaderNode(get_node_type())
 void MixClosureNode::compile(SVMCompiler & /*compiler*/)
 {
   /* handled in the SVM compiler */
-}
-
-void MixClosureNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_mix_closure");
 }
 
 void MixClosureNode::constant_fold(const ConstantFolder &folder)
@@ -5448,11 +4917,6 @@ void MixClosureWeightNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void MixClosureWeightNode::compile(OSLCompiler & /*compiler*/)
-{
-  assert(0);
-}
-
 /* Invert */
 
 NODE_DEFINE(InvertNode)
@@ -5494,11 +4958,6 @@ void InvertNode::compile(SVMCompiler &compiler)
                         .fac = compiler.input_float("Fac"),
                         .out_offset = compiler.output("Color"),
                     });
-}
-
-void InvertNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_invert");
 }
 
 /* Mix */
@@ -5567,13 +5026,6 @@ void MixNode::compile(SVMCompiler &compiler)
                           .result_offset = color_offset,
                       });
   }
-}
-
-void MixNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "mix_type");
-  compiler.parameter(this, "use_clamp");
-  compiler.add(this, "node_mix");
 }
 
 void MixNode::constant_fold(const ConstantFolder &folder)
@@ -5656,14 +5108,6 @@ void MixColorNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void MixColorNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "blend_type");
-  compiler.parameter(this, "use_clamp");
-  compiler.parameter(this, "use_clamp_result");
-  compiler.add(this, "node_mix_color");
-}
-
 void MixColorNode::constant_fold(const ConstantFolder &folder)
 {
   if (folder.all_inputs_constant()) {
@@ -5721,12 +5165,6 @@ void MixFloatNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void MixFloatNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "use_clamp");
-  compiler.add(this, "node_mix_float");
-}
-
 void MixFloatNode::constant_fold(const ConstantFolder &folder)
 {
   if (folder.all_inputs_constant()) {
@@ -5776,12 +5214,6 @@ void MixVectorNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void MixVectorNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "use_clamp");
-  compiler.add(this, "node_mix_vector");
-}
-
 void MixVectorNode::constant_fold(const ConstantFolder &folder)
 {
   if (folder.all_inputs_constant()) {
@@ -5829,12 +5261,6 @@ void MixVectorNonUniformNode::compile(SVMCompiler &compiler)
                         .use_clamp = use_clamp,
                         .result_offset = compiler.output("Result"),
                     });
-}
-
-void MixVectorNonUniformNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "use_clamp");
-  compiler.add(this, "node_mix_vector_non_uniform");
 }
 
 void MixVectorNonUniformNode::constant_fold(const ConstantFolder &folder)
@@ -5895,12 +5321,6 @@ void CombineColorNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void CombineColorNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "color_type");
-  compiler.add(this, "node_combine_color");
-}
-
 /* Combine XYZ */
 
 NODE_DEFINE(CombineXYZNode)
@@ -5951,11 +5371,6 @@ void CombineXYZNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void CombineXYZNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_combine_xyz");
-}
-
 /* Gamma */
 
 NODE_DEFINE(GammaNode)
@@ -6002,11 +5417,6 @@ void GammaNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void GammaNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_gamma");
-}
-
 /* Bright Contrast */
 
 NODE_DEFINE(BrightContrastNode)
@@ -6041,11 +5451,6 @@ void BrightContrastNode::compile(SVMCompiler &compiler)
                         .contrast = compiler.input_float("Contrast"),
                         .out_offset = compiler.output("Color"),
                     });
-}
-
-void BrightContrastNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_brightness");
 }
 
 /* Separate Color */
@@ -6096,12 +5501,6 @@ void SeparateColorNode::compile(SVMCompiler &compiler)
                         .green_offset = compiler.output("Green"),
                         .blue_offset = compiler.output("Blue"),
                     });
-}
-
-void SeparateColorNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "color_type");
-  compiler.add(this, "node_separate_color");
 }
 
 /* Separate XYZ */
@@ -6159,11 +5558,6 @@ void SeparateXYZNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void SeparateXYZNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_separate_xyz");
-}
-
 /* Get Vector Component */
 
 NODE_DEFINE(GetVectorComponentNode)
@@ -6198,11 +5592,6 @@ void GetVectorComponentNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void GetVectorComponentNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_get_vector_component");
-}
-
 /* Hue/Saturation/Value */
 
 NODE_DEFINE(HSVNode)
@@ -6234,11 +5623,6 @@ void HSVNode::compile(SVMCompiler &compiler)
                         .fac = compiler.input_float("Fac"),
                         .out_color_offset = compiler.output("Color"),
                     });
-}
-
-void HSVNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_hsv");
 }
 
 /* Attribute */
@@ -6362,24 +5746,6 @@ void AttributeNode::compile(SVMCompiler &compiler)
   }
 }
 
-void AttributeNode::compile(OSLCompiler &compiler)
-{
-  if (bump == SHADER_BUMP_DX) {
-    compiler.parameter("bump_offset", "dx");
-  }
-  else if (bump == SHADER_BUMP_DY) {
-    compiler.parameter("bump_offset", "dy");
-  }
-  else {
-    compiler.parameter("bump_offset", "center");
-  }
-  compiler.parameter("bump_filter_width", bump_filter_width);
-
-  compiler.parameter_attribute("name", attribute);
-
-  compiler.add(this, "node_attribute");
-}
-
 /* Camera */
 
 NODE_DEFINE(CameraNode)
@@ -6404,11 +5770,6 @@ void CameraNode::compile(SVMCompiler &compiler)
                         .zdepth_offset = compiler.output("View Z Depth"),
                         .distance_offset = compiler.output("View Distance"),
                     });
-}
-
-void CameraNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_camera");
 }
 
 /* Fresnel */
@@ -6437,11 +5798,6 @@ void FresnelNode::compile(SVMCompiler &compiler)
                         .normal_offset = compiler.input_link("Normal"),
                         .out_offset = compiler.output("Fac"),
                     });
-}
-
-void FresnelNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_fresnel");
 }
 
 /* Layer Weight */
@@ -6490,11 +5846,6 @@ void LayerWeightNode::compile(SVMCompiler &compiler)
   }
 }
 
-void LayerWeightNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_layer_weight");
-}
-
 /* Wireframe */
 
 NODE_DEFINE(WireframeNode)
@@ -6530,23 +5881,6 @@ void WireframeNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void WireframeNode::compile(OSLCompiler &compiler)
-{
-  if (bump == SHADER_BUMP_DX) {
-    compiler.parameter("bump_offset", "dx");
-  }
-  else if (bump == SHADER_BUMP_DY) {
-    compiler.parameter("bump_offset", "dy");
-  }
-  else {
-    compiler.parameter("bump_offset", "center");
-  }
-  compiler.parameter("bump_filter_width", bump_filter_width);
-
-  compiler.parameter(this, "use_pixel_size");
-  compiler.add(this, "node_wireframe");
-}
-
 /* Wavelength */
 
 NODE_DEFINE(WavelengthNode)
@@ -6569,11 +5903,6 @@ void WavelengthNode::compile(SVMCompiler &compiler)
                         .wavelength = compiler.input_float("Wavelength"),
                         .color_offset = compiler.output("Color"),
                     });
-}
-
-void WavelengthNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_wavelength");
 }
 
 /* Blackbody */
@@ -6609,11 +5938,6 @@ void BlackbodyNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void BlackbodyNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_blackbody");
-}
-
 /* Output */
 
 NODE_DEFINE(OutputNode)
@@ -6643,19 +5967,6 @@ void OutputNode::compile(SVMCompiler &compiler)
                         NODE_SET_DISPLACEMENT,
                         SVMNodeSetDisplacement{.fac_offset = compiler.input_link("Displacement")});
     }
-  }
-}
-
-void OutputNode::compile(OSLCompiler &compiler)
-{
-  if (compiler.output_type() == SHADER_TYPE_SURFACE) {
-    compiler.add(this, "node_output_surface");
-  }
-  else if (compiler.output_type() == SHADER_TYPE_VOLUME) {
-    compiler.add(this, "node_output_volume");
-  }
-  else if (compiler.output_type() == SHADER_TYPE_DISPLACEMENT) {
-    compiler.add(this, "node_output_displacement");
   }
 }
 
@@ -6737,12 +6048,6 @@ void MapRangeNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void MapRangeNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "range_type");
-  compiler.add(this, "node_map_range");
-}
-
 /* Vector Map Range Node */
 
 NODE_DEFINE(VectorMapRangeNode)
@@ -6799,13 +6104,6 @@ void VectorMapRangeNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void VectorMapRangeNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "range_type");
-  compiler.parameter(this, "use_clamp");
-  compiler.add(this, "node_vector_map_range");
-}
-
 /* Clamp Node */
 
 NODE_DEFINE(ClampNode)
@@ -6851,12 +6149,6 @@ void ClampNode::compile(SVMCompiler &compiler)
                         .value = compiler.input_float("Value"),
                         .result_offset = compiler.output("Result"),
                     });
-}
-
-void ClampNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "clamp_type");
-  compiler.add(this, "node_clamp");
 }
 
 /* AOV Output */
@@ -6911,11 +6203,6 @@ void OutputAOVNode::compile(SVMCompiler &compiler)
                           .value = compiler.input_float("Value"),
                       });
   }
-}
-
-void OutputAOVNode::compile(OSLCompiler & /*compiler*/)
-{
-  /* TODO */
 }
 
 /* Math */
@@ -7040,12 +6327,6 @@ void MathNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void MathNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "math_type");
-  compiler.add(this, "node_math");
-}
-
 /* Boolean Math */
 
 NODE_DEFINE(BooleanMathNode)
@@ -7093,12 +6374,6 @@ void BooleanMathNode::compile(SVMCompiler &compiler)
                         .value2 = compiler.input_int("Boolean2"),
                         .result_offset = compiler.output("Boolean"),
                     });
-}
-
-void BooleanMathNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "math_type");
-  compiler.add(this, "node_boolean_math");
 }
 
 /* Integer Math */
@@ -7157,12 +6432,6 @@ void IntegerMathNode::compile(SVMCompiler &compiler)
                         .value3 = compiler.input_int("Value3"),
                         .result_offset = compiler.output("Value"),
                     });
-}
-
-void IntegerMathNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "math_type");
-  compiler.add(this, "node_integer_math");
 }
 
 /* VectorMath */
@@ -7277,12 +6546,6 @@ void VectorMathNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void VectorMathNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "math_type");
-  compiler.add(this, "node_vector_math");
-}
-
 /* Vector Rotate */
 
 NODE_DEFINE(VectorRotateNode)
@@ -7327,13 +6590,6 @@ void VectorRotateNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void VectorRotateNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "rotate_type");
-  compiler.parameter(this, "invert");
-  compiler.add(this, "node_vector_rotate");
-}
-
 /* VectorTransform */
 
 NODE_DEFINE(VectorTransformNode)
@@ -7372,14 +6628,6 @@ void VectorTransformNode::compile(SVMCompiler &compiler)
                         .vector_in = compiler.input_float3("Vector"),
                         .vector_out_offset = compiler.output("Vector"),
                     });
-}
-
-void VectorTransformNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "transform_type");
-  compiler.parameter(this, "convert_from");
-  compiler.parameter(this, "convert_to");
-  compiler.add(this, "node_vector_transform");
 }
 
 /* BumpNode */
@@ -7428,13 +6676,6 @@ void BumpNode::compile(SVMCompiler &compiler)
                                    .dy_offset = compiler.input_link("SampleY"),
                                    .out_offset = compiler.output("Normal"),
                                    .bump_state_offset = compiler.get_bump_state_offset()});
-}
-
-void BumpNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "invert");
-  compiler.parameter(this, "use_object_space");
-  compiler.add(this, "node_bump");
 }
 
 void BumpNode::constant_fold(const ConstantFolder &folder)
@@ -7503,25 +6744,7 @@ void CurvesNode::compile(SVMCompiler &compiler, ShaderInput *value_in, ShaderOut
   }
 }
 
-void CurvesNode::compile(OSLCompiler &compiler, const char *name)
-{
-  if (curves.size() == 0) {
-    return;
-  }
-
-  compiler.parameter_color_array("ramp", curves);
-  compiler.parameter(this, "min_x");
-  compiler.parameter(this, "max_x");
-  compiler.parameter(this, "extrapolate");
-  compiler.add(this, name);
-}
-
 void CurvesNode::compile(SVMCompiler & /*compiler*/)
-{
-  assert(0);
-}
-
-void CurvesNode::compile(OSLCompiler & /*compiler*/)
 {
   assert(0);
 }
@@ -7557,11 +6780,6 @@ void RGBCurvesNode::compile(SVMCompiler &compiler)
   CurvesNode::compile(compiler, input("Color"), output("Color"));
 }
 
-void RGBCurvesNode::compile(OSLCompiler &compiler)
-{
-  CurvesNode::compile(compiler, "node_rgb_curves");
-}
-
 /* VectorCurvesNode */
 
 NODE_DEFINE(VectorCurvesNode)
@@ -7591,11 +6809,6 @@ void VectorCurvesNode::constant_fold(const ConstantFolder &folder)
 void VectorCurvesNode::compile(SVMCompiler &compiler)
 {
   CurvesNode::compile(compiler, input("Vector"), output("Vector"));
-}
-
-void VectorCurvesNode::compile(OSLCompiler &compiler)
-{
-  CurvesNode::compile(compiler, "node_vector_curves");
 }
 
 /* FloatCurveNode */
@@ -7660,19 +6873,6 @@ void FloatCurveNode::compile(SVMCompiler &compiler)
   for (int i = 0; i < curve.size(); i++) {
     compiler.add_node_data_float(curve[i]);
   }
-}
-
-void FloatCurveNode::compile(OSLCompiler &compiler)
-{
-  if (curve.size() == 0) {
-    return;
-  }
-
-  compiler.parameter_array("ramp", curve.data(), curve.size());
-  compiler.parameter(this, "min_x");
-  compiler.parameter(this, "max_x");
-  compiler.parameter(this, "extrapolate");
-  compiler.add(this, "node_float_curve");
 }
 
 /* RGBRampNode */
@@ -7740,19 +6940,6 @@ void RGBRampNode::compile(SVMCompiler &compiler)
   }
 }
 
-void RGBRampNode::compile(OSLCompiler &compiler)
-{
-  if (ramp.size() == 0 || ramp.size() != ramp_alpha.size()) {
-    return;
-  }
-
-  compiler.parameter_color_array("ramp_color", ramp);
-  compiler.parameter_array("ramp_alpha", ramp_alpha.data(), ramp_alpha.size());
-  compiler.parameter(this, "interpolate");
-
-  compiler.add(this, "node_rgb_ramp");
-}
-
 /* Set Normal Node */
 
 NODE_DEFINE(SetNormalNode)
@@ -7775,106 +6962,6 @@ void SetNormalNode::compile(SVMCompiler &compiler)
                         .direction_offset = compiler.input_link("Direction"),
                         .normal_offset = compiler.output("Normal"),
                     });
-}
-
-void SetNormalNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_set_normal");
-}
-
-/* OSLNode */
-
-OSLNode::OSLNode() : ShaderNode(new NodeType(NodeType::SHADER))
-{
-  special_type = SHADER_SPECIAL_TYPE_OSL;
-  has_emission = false;
-}
-
-OSLNode::~OSLNode()
-{
-  delete type;
-}
-
-ShaderNode *OSLNode::clone(ShaderGraph *graph) const
-{
-  return OSLNode::create(graph, this->inputs.size(), this);
-}
-
-void OSLNode::attributes(Shader *shader, AttributeRequestSet *attributes)
-{
-  /* the added geometry node's attributes function unfortunately doesn't
-   * request the need for ATTR_STD_GENERATED in-time somehow, so we request it
-   * here if there are any sockets that have LINK_TANGENT or
-   * LINK_TEXTURE_GENERATED flags */
-  if (shader->has_surface_link()) {
-    for (const ShaderInput *in : inputs) {
-      if (!in->link && (in->flags() & SocketType::LINK_TANGENT ||
-                        in->flags() & SocketType::LINK_TEXTURE_GENERATED))
-      {
-        attributes->add(ATTR_STD_GENERATED);
-        break;
-      }
-    }
-  }
-
-  ShaderNode::attributes(shader, attributes);
-}
-
-OSLNode *OSLNode::create(ShaderGraph *graph, const size_t num_inputs, const OSLNode *from)
-{
-  /* allocate space for the node itself and parameters, aligned to 16 bytes
-   * assuming that's the most parameter types need */
-  const size_t node_size = align_up(sizeof(OSLNode), 16);
-  const size_t inputs_size = align_up(SocketType::max_size(), 16) * num_inputs;
-
-  char *node_memory = (char *)operator new(node_size + inputs_size);
-  memset(node_memory, 0, node_size + inputs_size);
-
-  if (!from) {
-    return graph->create_osl_node<OSLNode>(node_memory);
-  }
-  /* copy input default values and node type for cloning */
-  memcpy(node_memory + node_size, (char *)from + node_size, inputs_size);
-
-  OSLNode *node = graph->create_osl_node<OSLNode>(node_memory, *from);
-  node->type = new NodeType(*(from->type));
-  return node;
-}
-
-char *OSLNode::input_default_value()
-{
-  /* pointer to default value storage, which is the same as our actual value */
-  const size_t num_inputs = type->inputs.size();
-  const size_t inputs_size = align_up(SocketType::max_size(), 16) * num_inputs;
-  return (char *)this + align_up(sizeof(OSLNode), 16) + inputs_size;
-}
-
-void OSLNode::add_input(ustring name, SocketType::Type socket_type, const int flags)
-{
-  char *memory = input_default_value();
-  const size_t offset = memory - (char *)this;
-  const_cast<NodeType *>(type)->register_input(
-      name, name, socket_type, offset, memory, nullptr, nullptr, flags | SocketType::LINKABLE);
-}
-
-void OSLNode::add_output(ustring name, SocketType::Type socket_type)
-{
-  const_cast<NodeType *>(type)->register_output(name, name, socket_type);
-}
-
-void OSLNode::compile(SVMCompiler & /*compiler*/)
-{
-  /* doesn't work for SVM, obviously ... */
-}
-
-void OSLNode::compile(OSLCompiler &compiler)
-{
-  if (!filepath.empty()) {
-    compiler.add(this, filepath.c_str(), true);
-  }
-  else {
-    compiler.add(this, bytecode_hash.c_str(), false);
-  }
 }
 
 /* Normal Map */
@@ -7992,42 +7079,6 @@ void NormalMapNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void NormalMapNode::compile(OSLCompiler &compiler)
-{
-  if (space == NODE_NORMAL_MAP_TANGENT) {
-    std::string attr_name, attr_sign_name;
-
-    if (attribute.empty()) {
-      if (base == NODE_NORMAL_MAP_BASE_DISPLACED) {
-        attr_name = "geom:tangent";
-        attr_sign_name = "geom:tangent_sign";
-      }
-      else {
-        attr_name = "geom:undisplaced_tangent";
-        attr_sign_name = "geom:undisplaced_tangent_sign";
-      }
-    }
-    else {
-      if (base == NODE_NORMAL_MAP_BASE_DISPLACED) {
-        attr_name = string(attribute.c_str()) + ".tangent";
-        attr_sign_name = string(attribute.c_str()) + ".tangent_sign";
-      }
-      else {
-        attr_name = string(attribute.c_str()) + ".undisplaced_tangent";
-        attr_sign_name = string(attribute.c_str()) + ".undisplaced_tangent_sign";
-      }
-    }
-
-    compiler.parameter("attr_name", attr_name.c_str());
-    compiler.parameter("attr_sign_name", attr_sign_name.c_str());
-  }
-
-  compiler.parameter(this, "space");
-  compiler.parameter(this, "convention");
-  compiler.parameter(this, "base");
-  compiler.add(this, "node_normal_map");
-}
-
 /* Radial Tiling */
 
 NODE_DEFINE(RadialTilingNode)
@@ -8063,12 +7114,6 @@ void RadialTilingNode::compile(SVMCompiler &compiler)
                         .max_unit_parameter_offset = compiler.output("Segment Width"),
                         .x_axis_A_angle_bisector_offset = compiler.output("Segment Rotation"),
                     });
-}
-
-void RadialTilingNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "use_normalize");
-  compiler.add(this, "node_radial_tiling");
 }
 
 /* Tangent */
@@ -8145,22 +7190,6 @@ void TangentNode::compile(SVMCompiler &compiler)
                     });
 }
 
-void TangentNode::compile(OSLCompiler &compiler)
-{
-  if (direction_type == NODE_TANGENT_UVMAP) {
-    if (attribute.empty()) {
-      compiler.parameter("attr_name", ustring("geom:tangent"));
-    }
-    else {
-      compiler.parameter("attr_name", ustring((string(attribute.c_str()) + ".tangent").c_str()));
-    }
-  }
-
-  compiler.parameter(this, "direction_type");
-  compiler.parameter(this, "axis");
-  compiler.add(this, "node_tangent");
-}
-
 /* Bevel */
 
 NODE_DEFINE(BevelNode)
@@ -8189,12 +7218,6 @@ void BevelNode::compile(SVMCompiler &compiler)
                         .normal_offset = compiler.input_link("Normal"),
                         .out_offset = compiler.output("Normal"),
                     });
-}
-
-void BevelNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "samples");
-  compiler.add(this, "node_bevel");
 }
 
 /* Displacement */
@@ -8240,12 +7263,6 @@ void DisplacementNode::compile(SVMCompiler &compiler)
                                         .scale = compiler.input_float("Scale"),
                                         .normal_offset = compiler.input_link("Normal"),
                                         .out_offset = compiler.output("Displacement")});
-}
-
-void DisplacementNode::compile(OSLCompiler &compiler)
-{
-  compiler.parameter(this, "space");
-  compiler.add(this, "node_displacement");
 }
 
 /* Vector Displacement */
@@ -8328,26 +7345,6 @@ void VectorDisplacementNode::compile(SVMCompiler &compiler)
                                 .attr = attr,
                                 .attr_sign = attr_sign,
                                 .displacement_offset = compiler.output("Displacement")});
-}
-
-void VectorDisplacementNode::compile(OSLCompiler &compiler)
-{
-  if (space == NODE_NORMAL_MAP_TANGENT) {
-    if (attribute.empty()) {
-      compiler.parameter("attr_name", ustring("geom:undisplaced_tangent"));
-      compiler.parameter("attr_sign_name", ustring("geom:undisplaced_tangent_sign"));
-    }
-    else {
-      compiler.parameter("attr_name",
-                         ustring((string(attribute.c_str()) + ".undisplaced_tangent").c_str()));
-      compiler.parameter(
-          "attr_sign_name",
-          ustring((string(attribute.c_str()) + ".undisplaced_tangent_sign").c_str()));
-    }
-  }
-
-  compiler.parameter(this, "space");
-  compiler.add(this, "node_vector_displacement");
 }
 
 /* Raycast */
@@ -8506,72 +7503,6 @@ void RaycastNode::compile(SVMCompiler &compiler)
   }
 }
 
-void RaycastNode::compile(OSLCompiler &compiler)
-{
-  /* Collect and pass the names of per-output-type attributes. */
-  array<ustring> float_attribute_names;
-  array<ustring> alpha_attribute_names;
-  array<ustring> vector_attribute_names;
-  for (const auto &attribute_output : attribute_outputs_) {
-    switch (attribute_output.attribute_output_type) {
-      case ATTR_OUTPUT_FLOAT:
-        float_attribute_names.push_back_slow(attribute_output.attribute_name);
-        break;
-      case ATTR_OUTPUT_FLOAT_ALPHA:
-        alpha_attribute_names.push_back_slow(attribute_output.attribute_name);
-        break;
-      case ATTR_OUTPUT_FLOAT3:
-        vector_attribute_names.push_back_slow(attribute_output.attribute_name);
-        break;
-    }
-  }
-  compiler.parameter_string_array("float_attribute_names", float_attribute_names);
-  compiler.parameter_string_array("alpha_attribute_names", alpha_attribute_names);
-  compiler.parameter_string_array("vector_attribute_names", vector_attribute_names);
-
-  compiler.parameter(this, "only_local");
-  compiler.parameter("bump_filter_width", (bump == SHADER_BUMP_CENTER) ? 0.0f : bump_filter_width);
-  compiler.add(this, "node_raycast");
-
-  int float_attr_index = 0;
-  int alpha_attr_index = 0;
-  int vector_attr_index = 0;
-  for (const auto &attribute_output : attribute_outputs_) {
-    switch (attribute_output.attribute_output_type) {
-      case ATTR_OUTPUT_FLOAT:
-        compiler.parameter("attribute_index", float_attr_index);
-        compiler.add_output_converter(this,
-                                      "node_raycast_attr_float",
-                                      "float_attributes",
-                                      "float_attributes",
-                                      "value",
-                                      attribute_output.socket_id);
-        ++float_attr_index;
-        break;
-      case ATTR_OUTPUT_FLOAT_ALPHA:
-        compiler.parameter("attribute_index", alpha_attr_index);
-        compiler.add_output_converter(this,
-                                      "node_raycast_attr_float",
-                                      "alpha_attributes",
-                                      "float_attributes",
-                                      "value",
-                                      attribute_output.socket_id);
-        ++alpha_attr_index;
-        break;
-      case ATTR_OUTPUT_FLOAT3:
-        compiler.parameter("attribute_index", vector_attr_index);
-        compiler.add_output_converter(this,
-                                      "node_raycast_attr_vector",
-                                      "vector_attributes",
-                                      "vector_attributes",
-                                      "value",
-                                      attribute_output.socket_id);
-        ++vector_attr_index;
-        break;
-    }
-  }
-}
-
 /* Scene Time */
 
 NODE_DEFINE(SceneTimeNode)
@@ -8595,11 +7526,6 @@ void SceneTimeNode::compile(SVMCompiler &compiler)
                     NODE_SCENE_TIME,
                     SVMNodeSceneTime{.seconds_out = compiler.output("Seconds"),
                                      .frame_out = compiler.output("Frame")});
-}
-
-void SceneTimeNode::compile(OSLCompiler &compiler)
-{
-  compiler.add(this, "node_scene_time");
 }
 
 CCL_NAMESPACE_END

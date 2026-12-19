@@ -14,7 +14,6 @@
 #include "scene/light.h"
 #include "scene/mesh.h"
 #include "scene/object.h"
-#include "scene/osl.h"
 #include "scene/scene.h"
 #include "scene/shader.h"
 #include "scene/shader_graph.h"
@@ -277,63 +276,27 @@ static void xml_read_shader_graph(XMLReadState &state, Shader *shader, const xml
       continue;
     }
 
-    ShaderNode *snode = nullptr;
-
-#ifdef WITH_OSL
-    if (node_name == "osl_shader") {
-      ShaderManager *manager = state.scene->shader_manager.get();
-
-      if (manager->use_osl()) {
-        std::string filepath;
-
-        if (xml_read_string(&filepath, node, "src")) {
-          if (path_is_relative(filepath)) {
-            filepath = path_join(state.base, filepath);
-          }
-
-          snode = OSLShaderManager::osl_node(graph.get(), state.scene, filepath, "");
-
-          if (!snode) {
-            LOG_ERROR << "Failed to create OSL node from \"" << filepath << "\"";
-            continue;
-          }
-        }
-        else {
-          LOG_ERROR << "OSL node missing \"src\" attribute.";
-          continue;
-        }
-      }
-      else {
-        LOG_ERROR << "OSL node without using --shadingsys osl.";
-        continue;
-      }
+    /* exception for name collision */
+    if (node_name == "background") {
+      node_name = "background_shader";
     }
-    else
-#endif
-    {
-      /* exception for name collision */
-      if (node_name == "background") {
-        node_name = "background_shader";
-      }
 
-      const NodeType *node_type = NodeType::find(node_name);
+    const NodeType *node_type = NodeType::find(node_name);
 
-      if (!node_type) {
-        LOG_ERROR << "Unknown shader node \"" << node.name() << "\"";
-        continue;
-      }
-      if (node_type->type != NodeType::SHADER) {
-        LOG_ERROR << "Node type \"" << node_type->name << "\" is not a shader node";
-        continue;
-      }
-      if (node_type->create == nullptr) {
-        LOG_ERROR << "Can't create abstract node type \""
-                  << "\"";
-        continue;
-      }
-
-      snode = graph->create_node(node_type);
+    if (!node_type) {
+      LOG_ERROR << "Unknown shader node \"" << node.name() << "\"";
+      continue;
     }
+    if (node_type->type != NodeType::SHADER) {
+      LOG_ERROR << "Node type \"" << node_type->name << "\" is not a shader node";
+      continue;
+    }
+    if (node_type->create == nullptr) {
+      LOG_ERROR << "Can't create abstract node type \"" << "\"";
+      continue;
+    }
+
+    ShaderNode *snode = graph->create_node(node_type);
 
     xml_read_node(graph_reader, snode, node);
 

@@ -13,7 +13,6 @@
 #include "scene/light.h"
 #include "scene/mesh.h"
 #include "scene/object.h"
-#include "scene/osl.h"
 #include "scene/pointcloud.h"
 #include "scene/scene.h"
 #include "scene/shader.h"
@@ -22,10 +21,6 @@
 #include "scene/volume.h"
 
 #include "subd/split.h"
-
-#ifdef WITH_OSL
-#  include "kernel/osl/globals.h"
-#endif
 
 #include "util/log.h"
 #include "util/progress.h"
@@ -264,31 +259,6 @@ void GeometryManager::update_interactive_motion(Scene *scene)
   if (update) {
     tag_update(scene, TRANSFORM_MODIFIED);
   }
-}
-
-void GeometryManager::update_osl_globals(Device *device, Scene *scene)
-{
-#ifdef WITH_OSL
-  OSLGlobals *og = device->get_cpu_osl_memory();
-  if (og == nullptr) {
-    /* Can happen when rendering with multiple GPUs, but no CPU (in which case the name maps filled
-     * below are not used anyway) */
-    return;
-  }
-
-  og->object_name_map.clear();
-  og->object_names.clear();
-
-  for (size_t i = 0; i < scene->objects.size(); i++) {
-    /* set object name to object index map */
-    Object *object = scene->objects[i];
-    og->object_name_map[object->name] = i;
-    og->object_names.push_back(object->name);
-  }
-#else
-  (void)device;
-  (void)scene;
-#endif
 }
 
 static void update_device_flags_attribute(uint32_t &device_update_flags,
@@ -733,9 +703,6 @@ void GeometryManager::device_update_displacement_images(Device *device,
   progress.set_status("Updating Displacement Images");
   ImageManager *image_manager = scene->image_manager.get();
   set<const ImageSingle *> bump_images;
-#ifdef WITH_OSL
-  bool has_osl_node = false;
-#endif
   for (Geometry *geom : scene->geometry) {
     if (geom->is_modified()) {
       /* Geometry-level check for hair shadow transparency.
@@ -755,11 +722,6 @@ void GeometryManager::device_update_displacement_images(Device *device,
           continue;
         }
         for (ShaderNode *node : shader->graph->nodes) {
-#ifdef WITH_OSL
-          if (node->special_type == SHADER_SPECIAL_TYPE_OSL) {
-            has_osl_node = true;
-          }
-#endif
           if (node->special_type != SHADER_SPECIAL_TYPE_IMAGE_SLOT) {
             continue;
           }
@@ -772,14 +734,6 @@ void GeometryManager::device_update_displacement_images(Device *device,
       }
     }
   }
-
-#ifdef WITH_OSL
-  /* If any OSL node is used for displacement, it may reference a texture. But it's
-   * unknown which ones, so have to load them all. */
-  if (has_osl_node) {
-    OSLShaderManager::osl_image_handles(device, image_manager, bump_images);
-  }
-#endif
 
   image_manager->device_load_images(device, scene, progress, bump_images);
 }
@@ -1249,7 +1203,7 @@ void GeometryManager::device_update(Device *device,
   dscene->attributes_spherical_harmonics_rest.clear_modified();
 }
 
-void GeometryManager::device_free(Device *device, DeviceScene *dscene, bool force_free)
+void GeometryManager::device_free(Device * /*device*/, DeviceScene *dscene, bool force_free)
 {
   dscene->bvh_nodes.free_if_need_realloc(force_free);
   dscene->bvh_leaf_nodes.free_if_need_realloc(force_free);
@@ -1279,17 +1233,6 @@ void GeometryManager::device_free(Device *device, DeviceScene *dscene, bool forc
 
   /* Signal for shaders like displacement not to do ray tracing. */
   dscene->data.bvh.bvh_layout = BVH_LAYOUT_NONE;
-
-#ifdef WITH_OSL
-  OSLGlobals *og = device->get_cpu_osl_memory();
-
-  if (og) {
-    og->object_name_map.clear();
-    og->object_names.clear();
-  }
-#else
-  (void)device;
-#endif
 }
 
 void GeometryManager::tag_update(Scene *scene, const uint32_t flag)

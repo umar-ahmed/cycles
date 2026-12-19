@@ -41,7 +41,6 @@ set(SRC
   procedural.cpp
   pointcloud.cpp
   object.cpp
-  osl.cpp
   particles.cpp
   pass.cpp
   curves.cpp
@@ -79,7 +78,6 @@ set(SRC_HEADERS
   light_tree_debug.h
   mesh.h
   object.h
-  osl.h
   particles.h
   pass.h
   procedural.h
@@ -111,12 +109,6 @@ if(CYCLES_STANDALONE_REPOSITORY)
   list(APPEND LIB PRIVATE extern_sky)
 else()
   list(APPEND LIB PRIVATE bf_intern_sky)
-endif()
-
-if(WITH_CYCLES_OSL)
-  list(APPEND LIB
-    PRIVATE cycles_kernel_osl
-  )
 endif()
 
 include_directories(${INC})

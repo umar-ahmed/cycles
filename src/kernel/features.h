@@ -68,10 +68,6 @@ CCL_NAMESPACE_BEGIN
 /* Path guiding. */
 #define KERNEL_FEATURE_PATH_GUIDING (1ULL << 25ULL)
 
-/* OSL. */
-#define KERNEL_FEATURE_OSL_SHADING (1ULL << 26ULL)
-#define KERNEL_FEATURE_OSL_CAMERA (1ULL << 27ULL)
-
 /* Light and shadow linking. */
 #define KERNEL_FEATURE_LIGHT_LINKING (1ULL << 28ULL)
 #define KERNEL_FEATURE_SHADOW_LINKING (1ULL << 29ULL)
@@ -153,9 +149,6 @@ CCL_NAMESPACE_BEGIN
 
 /* Device specific features */
 
-#ifdef WITH_OSL
-#  define __OSL__
-#endif
 #ifndef __KERNEL_GPU__
 #  if defined(WITH_PATH_GUIDING)
 #    define __PATH_GUIDING__

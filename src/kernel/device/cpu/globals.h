@@ -9,17 +9,11 @@
 #include "kernel/types.h"
 #include "kernel/util/profiler.h"
 
-#ifdef __OSL__
-#  include "kernel/osl/globals.h"
-#endif
-
 #include "util/guiding.h"      // IWYU pragma: keep
 #include "util/types_image.h"  // IWYU pragma: keep
 #include "util/unique_ptr.h"
 
 CCL_NAMESPACE_BEGIN
-
-struct OSLGlobals;
 
 /* On the CPU, we pass along the struct KernelGlobals to nearly everywhere in
  * the kernel, to access constant data. These are all stored as flat arrays.
@@ -61,7 +55,6 @@ struct KernelGlobalsCPU {
  * also require mutex locks for multiple Cycles instances. */
 struct ThreadKernelGlobalsCPU : public KernelGlobalsCPU {
   ThreadKernelGlobalsCPU(const KernelGlobalsCPU &kernel_globals,
-                         OSLGlobals *osl_globals_memory,
                          Profiler &cpu_profiler,
                          const int thread_index);
 
@@ -72,10 +65,6 @@ struct ThreadKernelGlobalsCPU : public KernelGlobalsCPU {
 
   void start_profiling();
   void stop_profiling();
-
-#ifdef __OSL__
-  OSLThreadData osl;
-#endif
 
 #if defined(__PATH_GUIDING__)
   /* Pointers to shared global data structures. */

@@ -4,26 +4,12 @@
 
 #pragma once
 
-/* So ImathMath is included before our kernel_cpu_compat. */
-#ifdef WITH_OSL
-#  include <cstdint> /* Needed before `sdlexec.h` for `int32_t` with GCC 15.1. */
-/* So no context pollution happens from indirectly included windows.h */
-#  ifdef _WIN32
-#    include "util/windows.h"
-#  endif
-#  include <OSL/oslexec.h>
-#endif
-
 #include "device/cpu/kernel.h"
 #include "device/device.h"
 #include "device/memory.h"
 
-// clang-format off
 #include "kernel/device/cpu/kernel.h"
 #include "kernel/globals.h"
-
-#include "kernel/osl/globals.h"
-// clang-format on
 
 #include "util/guiding.h"  // IWYU pragma: keep
 #include "util/list.h"
@@ -39,9 +25,6 @@ class CPUDevice : public Device {
   unique_ptr<device_vector<KernelImageInfo>> image_info;
   list<unique_ptr<device_vector<KernelImageInfo>>> old_image_infos;
 
-#ifdef WITH_OSL
-  OSLGlobals osl_globals;
-#endif
 #if defined(WITH_PATH_GUIDING)
   mutable unique_ptr<openpgl::cpp::Device> guiding_device;
 #endif
@@ -76,7 +59,6 @@ class CPUDevice : public Device {
 
   vector<ThreadKernelGlobalsCPU> *acquire_cpu_kernel_thread_globals() override;
   void release_cpu_kernel_thread_globals() override;
-  OSLGlobals *get_cpu_osl_memory() override;
   void set_image_cache_func(KernelImageLoadRequestedCPU image_load_requested_cpu,
                             KernelImageLoadRequestedGPU image_load_requested_gpu) override;
 

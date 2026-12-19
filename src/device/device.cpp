@@ -186,11 +186,6 @@ void Device::release_cpu_kernel_thread_globals()
   /* No-op for non-CPU devices. */
 }
 
-OSLGlobals *Device::get_cpu_osl_memory()
-{
-  return nullptr;
-}
-
 void *Device::get_guiding_device() const
 {
   LOG_ERROR << "Request guiding field from a device which does not support it.";

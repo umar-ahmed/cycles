@@ -28,7 +28,6 @@ class ShaderOutput;
 class ShaderNode;
 class ShaderGraph;
 class SVMCompiler;
-class OSLCompiler;
 class OutputNode;
 class ConstantFolder;
 class MD5Hash;
@@ -50,7 +49,6 @@ enum ShaderNodeSpecialType {
   SHADER_SPECIAL_TYPE_PROXY,
   SHADER_SPECIAL_TYPE_AUTOCONVERT,
   SHADER_SPECIAL_TYPE_GEOMETRY,
-  SHADER_SPECIAL_TYPE_OSL,
   SHADER_SPECIAL_TYPE_IMAGE_SLOT,
   SHADER_SPECIAL_TYPE_CLOSURE,
   SHADER_SPECIAL_TYPE_COMBINE_CLOSURE,
@@ -159,7 +157,6 @@ class ShaderNode : public Node {
   virtual void attributes(Shader *shader, AttributeRequestSet *attributes);
   virtual void global_attributes(Shader *shader, AttributeRequestSet *attributes);
   virtual void compile(SVMCompiler &compiler) = 0;
-  virtual void compile(OSLCompiler &compiler) = 0;
 
   /* Expand node into additional nodes. */
   virtual void expand(ShaderGraph * /* graph */) {}
@@ -294,22 +291,19 @@ class ShaderNode : public Node {
   { \
     return graph->create_node<type>(*this); \
   } \
-  void compile(SVMCompiler &compiler) override; \
-  void compile(OSLCompiler &compiler) override;
+  void compile(SVMCompiler &compiler) override;
 
 #define SHADER_NODE_NO_CLONE_CLASS(type) \
   NODE_DECLARE \
   type(); \
-  void compile(SVMCompiler &compiler) override; \
-  void compile(OSLCompiler &compiler) override;
+  void compile(SVMCompiler &compiler) override;
 
 #define SHADER_NODE_BASE_CLASS(type) \
   ShaderNode *clone(ShaderGraph *graph) const override \
   { \
     return graph->create_node<type>(*this); \
   } \
-  void compile(SVMCompiler &compiler) override; \
-  void compile(OSLCompiler &compiler) override;
+  void compile(SVMCompiler &compiler) override;
 
 class ShaderNodeIDComparator {
  public:
@@ -374,15 +368,6 @@ class ShaderGraph : public NodeOwner {
     return node_ptr;
   }
 
-  /* Create OSL node from class and add it to the shader graph. */
-  template<typename T, typename... Args> T *create_osl_node(void *node_memory, Args &&...args)
-  {
-    T *node_ptr = new (node_memory) T(args...);
-    unique_ptr<T> node(node_ptr);
-    this->add_node(std::move(node));
-    return node_ptr;
-  }
-
   /* Create node from node type and add it to the shader graph. */
   ShaderNode *create_node(const NodeType *node_type)
   {
@@ -406,7 +391,7 @@ class ShaderGraph : public NodeOwner {
   void bump_from_displacement(bool use_object_space);
   void refine_bump_nodes();
   void expand();
-  void default_inputs(bool do_osl);
+  void default_inputs();
   void transform_multi_closure(ShaderNode *node, ShaderOutput *weight_out, bool volume);
 
   /* Graph simplification routines. */

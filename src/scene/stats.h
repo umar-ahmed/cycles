@@ -233,7 +233,6 @@ class SceneUpdateStats {
   UpdateTimeStats camera;
   UpdateTimeStats film;
   UpdateTimeStats integrator;
-  UpdateTimeStats osl;
   UpdateTimeStats particles;
   UpdateTimeStats scene;
   UpdateTimeStats svm;

@@ -99,7 +99,6 @@ function(cycles_external_libraries_append libraries)
     bf::dependencies::optional::openpgl
     bf::dependencies::optional::opensubdiv
     bf::dependencies::optional::openvdb
-    bf::dependencies::optional::osl
     bf::dependencies::optional::pugixml
     ${CMAKE_DL_LIBS}
     ${PLATFORM_LINKLIBS}
