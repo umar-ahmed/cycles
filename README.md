@@ -7,7 +7,7 @@ https://www.cycles-renderer.org
 
 ## Building
 
-Cycles can be built as a standalone application or a Hydra render delegate. See [BUILDING.md](BUILDING.md) for instructions.
+This fork is being trimmed down to a CPU-only core as the starting point for a WebAssembly and WebGPU port. Cycles is built as a standalone application. See [BUILDING.md](BUILDING.md) for instructions.
 
 ## Examples
 

@@ -1,6 +1,12 @@
 Building Cycles
 ===============
 
+This fork of Cycles is being trimmed down for a WebAssembly and WebGPU port. Only the CPU
+device is built; the CUDA, OptiX, HIP, oneAPI and Metal backends, the Hydra render delegate and
+the Embree, OSL, OpenPGL, Alembic and OpenVDB dependencies have been removed. The generic GPU
+infrastructure (`GPUDevice`, `DeviceQueue`, the wavefront kernels in `src/kernel/device/gpu`) is
+kept as the basis for the WebGPU device.
+
 ## Prerequisites
 
 Ensure the following software is installed and available in the PATH:
@@ -9,14 +15,9 @@ Ensure the following software is installed and available in the PATH:
 - Python 3
 - CMake
 
-### Standalone Build
+## Standalone Build with Precompiled Libraries
 
-Get the source code:
-
-    git clone https://projects.blender.org/blender/cycles.git
-    cd cycles
-
-Download precompiled libraries and build:
+Get the source code, download the precompiled libraries and build:
 
     make update
     make
@@ -25,106 +26,49 @@ The resulting binary will be at:
 
     ./install/cycles
 
-## Hydra Render Delegate with USD Repository
+## Standalone Build with System Libraries
 
-This will make the render delegate work with usdview and other applications built using the USD repository. USD version 25.11 or newer is required.
+The precompiled libraries are not required. On Ubuntu 24.04 the CPU build works with system
+packages:
 
+    sudo apt install cmake ninja-build libopenimageio-dev libtbb-dev libpugixml-dev \
+      libopenexr-dev libimath-dev libfmt-dev libboost-dev libzstd-dev zlib1g-dev libepoxy-dev
 
-USD includes a script to build itself and all required dependencies and then install the result a specified directory.
+    cmake -B build -G Ninja \
+      -DWITH_LIBS_PRECOMPILED=OFF \
+      -DWITH_CYCLES_OPENCOLORIO=OFF \
+      -DWITH_CYCLES_OPENIMAGEDENOISE=OFF \
+      -DWITH_CYCLES_OPENSUBDIV=OFF
+    cmake --build build
 
-    git clone https://github.com/PixarAnimationStudios/USD.git
-    cd USD
-    python3 build_scripts/build_usd.py "<path to USD install>"
-
-Get the Cycles source code:
-
-    git clone https://projects.blender.org/blender/cycles.git
-    cd cycles
-
-At the moment, when using USD from the USD repository, Cycles will build without OSL and NanoVDB support.
-To build Cycles, download the Cycles dependency libraries and point CMake to the USD directory like this.
-
-    make update
-    cmake -B ./build -DPXR_ROOT="<path to USD install>"
-    make
-
-Test in usdview.
-
-    PYTHONPATH=<path to USD install>/lib/python PXR_PLUGINPATH_NAME=<path to cycles>/install/hydra <path to USD install>/bin/usdview
-
-## Hydra Render Delegate for Houdini
-
-For use in Houdini, Cycles must be built using Houdini's USD libraries. Houdini version 21+ is required. 
-
-Get the source code:
-
-    git clone https://projects.blender.org/blender/cycles.git
-    cd cycles
-
-Download precompiled libraries and build.
-
-Linux:
-```
-    make update
-    cmake -B ./build -DHOUDINI_ROOT="<path to Houdini>"
-    cmake --build build --config Release
-    cmake --install build
-```
-
-Windows:
-```
-    .\make.bat update
-    cmake -B .\build -DHOUDINI_ROOT="<path to Houdini>"
-    cmake --build build --config Release
-    cmake --install build
-```
-
-The path to Houdini depends on the operating system, typically:
-- Linux: `/opt/hfsX.Y`
-- macOS: `/Applications/Houdini/HoudiniX.Y.ZZZ`
-- Windows: `C:/Program Files/Side Effects Software/Houdini X.Y.ZZZ`
-
-Test in Houdini using an environment variable.
-
-    PXR_PLUGINPATH_NAME=<path to cycles>/install/houdini/dso/usd_plugins houdini
-
-Or copy `install/houdini/packages/cycles.json` to the Houdini packages directory to make it always available.
-The packages directory can be found (or needs to be created) under:
-- Linux: `/home/[username]/houdiniX.Y`
-- macOS: `/Users/[username]/Library/Preferences/houdini/X.Y`
-- Windows: `C:/Users/[username]/Documents/houdiniX.Y`
-**Note:** If you move the Cycles installation folder to another place you need to adjust the path in `cycles.json`.
+Notes for Ubuntu 24.04:
+- OpenColorIO 2.1 from Ubuntu is too old, so it is disabled above.
+- The OpenImageIO CMake config references `/usr/include/opencv4`. If OpenCV is not installed,
+  configuration fails until that directory exists (an empty directory is enough).
 
 ## Build System
 
-Cycles uses the CMake build system. As an alternative to the `make` wrapper, CMake can be manually configured.
+Cycles uses the CMake build system. As an alternative to the `make` wrapper, CMake can be manually
+configured. See the CMake configuration to enable and disable features.
 
-See the CMake configuration to enable and disable various features.
+The precompiled libraries are shared with Blender, and are downloaded from the Blender repository
+with `make update`. This populates a submodule in the `lib/` folder, matching the platform.
 
-The precompiled libraries are shared with Blender, and will be automatically downloaded from the Blender repository with `make update`. This will populate a submodule in the `lib/` folder, matching the platform.
+The unit tests (`WITH_GTESTS`) currently only build as part of Blender.
 
 ## Dependencies
-
-Core Cycles has the following required and optional library dependencies. These are all included in precompiled libraries.
 
 Required:
 - OpenImageIO
 - TBB
 
 Optional:
-- Alembic
-- Embree
 - OpenColorIO
-- OpenVDB / NanoVDB
-- OpenShadingLanguage
-- OpenImageDenoise
-- USD
+- OpenImageDenoise (CPU only, native builds)
+- OpenSubdiv
 
-For GUI support, the following libraries are required. The SDL library must be manually provided, it's not part of the precompiled libraries.
+For GUI support, the following libraries are required. The SDL library must be manually provided,
+it's not part of the precompiled libraries.
 - OpenGL
 - GLEW
 - SDL
-
-For GPU rendering support on NVIDIA cards, these need to be downloaded and installed from the NVIDIA website.
-- CUDA Toolkit 11 or newer
-- OptiX 7.3 SDK or newer
