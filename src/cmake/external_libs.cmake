@@ -54,20 +54,17 @@ set(_cycles_lib_dir "${CMAKE_CURRENT_SOURCE_DIR}/lib/${_cycles_lib_platform}")
 if(EXISTS ${_cycles_lib_dir} AND WITH_LIBS_PRECOMPILED)
   message(STATUS "Using precompiled libraries at ${_cycles_lib_dir}")
 
-  _set_default(ALEMBIC_ROOT_DIR "${_cycles_lib_dir}/alembic")
   _set_default(EPOXY_ROOT_DIR "${_cycles_lib_dir}/epoxy")
   _set_default(fmt_ROOT "${_cycles_lib_dir}/fmt")
   _set_default(IMATH_ROOT_DIR "${_cycles_lib_dir}/imath")
   _set_default(GLEW_ROOT_DIR "${_cycles_lib_dir}/glew")
   _set_default(JPEG_ROOT "${_cycles_lib_dir}/jpeg")
-  _set_default(NANOVDB_ROOT_DIR "${_cycles_lib_dir}/openvdb")
   _set_default(OPENCOLORIO_ROOT_DIR "${_cycles_lib_dir}/opencolorio")
   _set_default(OPENEXR_ROOT_DIR "${_cycles_lib_dir}/openexr")
   _set_default(OPENIMAGEDENOISE_ROOT_DIR "${_cycles_lib_dir}/openimagedenoise")
   _set_default(OPENIMAGEIO_ROOT_DIR "${_cycles_lib_dir}/openimageio")
   _set_default(openjph_ROOT "${_cycles_lib_dir}/openjph")
   _set_default(OPENSUBDIV_ROOT_DIR "${_cycles_lib_dir}/opensubdiv")
-  _set_default(OPENVDB_ROOT_DIR "${_cycles_lib_dir}/openvdb")
   _set_default(PUGIXML_ROOT_DIR "${_cycles_lib_dir}/pugixml")
   _set_default(SSE2NEON_ROOT_DIR "${_cycles_lib_dir}/sse2neon")
   _set_default(TBB_ROOT_DIR "${_cycles_lib_dir}/tbb")
@@ -275,36 +272,6 @@ if(WITH_CYCLES_OPENSUBDIV)
 endif()
 
 ###########################################################################
-# OpenVDB
-###########################################################################
-
-if(WITH_CYCLES_OPENVDB)
-  set(WITH_OPENVDB ON)
-
-  find_package(OpenVDB REQUIRED)
-
-  if(WIN32)
-    add_bundled_libraries(openvdb/bin)
-  else()
-    add_bundled_libraries(openvdb/lib)
-  endif()
-endif()
-
-###########################################################################
-# NanoVDB
-###########################################################################
-
-if(WITH_CYCLES_NANOVDB)
-  set(WITH_NANOVDB ON)
-  if(MSVC AND EXISTS ${_cycles_lib_dir})
-    set(NANOVDB_INCLUDE_DIR ${NANOVDB_ROOT_DIR}/include)
-    set(NANOVDB_INCLUDE_DIRS ${NANOVDB_INCLUDE_DIR})
-  else()
-    find_package(NanoVDB REQUIRED)
-  endif()
-endif()
-
-###########################################################################
 # OpenImageDenoise
 ###########################################################################
 
@@ -356,23 +323,6 @@ if(WITH_CYCLES_STANDALONE AND WITH_CYCLES_STANDALONE_GUI)
     add_bundled_libraries(epoxy/bin)
   endif()
 
-endif()
-
-###########################################################################
-# Alembic
-###########################################################################
-
-if(WITH_CYCLES_ALEMBIC)
-  if(MSVC AND EXISTS ${_cycles_lib_dir})
-    set(ALEMBIC_INCLUDE_DIRS ${_cycles_lib_dir}/alembic/include)
-    set(ALEMBIC_LIBRARIES
-      optimized ${_cycles_lib_dir}/alembic/lib/Alembic.lib
-      debug ${_cycles_lib_dir}/alembic/lib/Alembic_d.lib)
-  else()
-    find_package(Alembic REQUIRED)
-  endif()
-
-  set(WITH_ALEMBIC ON)
 endif()
 
 ###########################################################################

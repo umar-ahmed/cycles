@@ -9,7 +9,6 @@
 #include "scene/image.h"
 #include "scene/image_loader.h"
 #include "scene/image_oiio.h"
-#include "scene/image_vdb.h"
 #include "scene/scene.h"
 #include "scene/stats.h"
 
@@ -162,25 +161,6 @@ device_image *ImageHandle::vdb_image_memory() const
 
   ImageSingle *img = static_cast<ImageSingle *>(image_texture);
   return img->vdb_memory;
-}
-
-VDBImageLoader *ImageHandle::vdb_loader() const
-{
-  if (image_texture == nullptr || image_texture->type != ImageTexture::SINGLE) {
-    return nullptr;
-  }
-
-  ImageSingle *img = static_cast<ImageSingle *>(image_texture);
-  ImageLoader *loader = img->loader.get();
-  if (loader == nullptr) {
-    return nullptr;
-  }
-
-  if (loader->is_vdb_loader()) {
-    return dynamic_cast<VDBImageLoader *>(loader);
-  }
-
-  return nullptr;
 }
 
 ImageManager *ImageHandle::get_manager() const

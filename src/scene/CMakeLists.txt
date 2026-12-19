@@ -29,7 +29,6 @@ set(SRC
   image_loader.cpp
   image_oiio.cpp
   image_sky.cpp
-  image_vdb.cpp
   integrator.cpp
   scene_attributes.cpp
   light.cpp
@@ -71,7 +70,6 @@ set(SRC_HEADERS
   image_loader.h
   image_oiio.h
   image_sky.h
-  image_vdb.h
   integrator.h
   light.h
   light_tree.h
@@ -101,8 +99,6 @@ set(LIB
   PUBLIC cycles_integrator
   PUBLIC cycles_subd
   PUBLIC cycles_util
-  PRIVATE bf::dependencies::optional::openvdb
-  PRIVATE bf::dependencies::optional::nanovdb
 )
 
 if(CYCLES_STANDALONE_REPOSITORY)

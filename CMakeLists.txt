@@ -121,14 +121,11 @@ set_property(DIRECTORY APPEND PROPERTY COMPILE_DEFINITIONS
 option(WITH_LIBS_PRECOMPILED        "Use precompiled library dependencies" ON)
 
 # Library dependencies
-option(WITH_CYCLES_ALEMBIC          "Build with Alembic procedural support" ON)
 option(WITH_CYCLES_LOGGING          "Build with logging support (using glog)" OFF)
 option(WITH_CYCLES_OPENCOLORIO      "Build with OpenColorIO support" ON)
 option(WITH_CYCLES_OPENIMAGEDENOISE "Build with OpenImageDenoise support" ON)
 option(WITH_CYCLES_OPENSUBDIV       "Build with OpenSubdiv support" ON)
-option(WITH_CYCLES_OPENVDB          "Build with OpenVDB support" ON)
 option(WITH_CYCLES_PUGIXML          "Build with XML support" ON)
-option(WITH_CYCLES_NANOVDB          "Build with NanoVDB support" ON)
 
 # Development Features
 option(WITH_CYCLES_DEBUG             "Build Cycles with options useful for debugging (e.g., MIS)" OFF)

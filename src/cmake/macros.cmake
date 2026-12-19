@@ -97,7 +97,6 @@ function(cycles_external_libraries_append libraries)
     bf::dependencies::openexr
     bf::dependencies::optional::openimagedenoise
     bf::dependencies::optional::opensubdiv
-    bf::dependencies::optional::openvdb
     bf::dependencies::optional::pugixml
     ${CMAKE_DL_LIBS}
     ${PLATFORM_LINKLIBS}

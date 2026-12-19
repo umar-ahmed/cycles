@@ -52,7 +52,6 @@ class DeviceInfo {
   string id = "CPU";
   int num = 0;
   bool display_device = false;          /* GPU is used as a display device. */
-  bool has_nanovdb = false;             /* Support NanoVDB volumes. */
   bool has_mnee_ = true;                /* Support MNEE. */
   bool has_profiling = false;           /* Supports runtime collection of profiling info. */
   bool has_gpu_queue = false;           /* Device supports GPU queue. */

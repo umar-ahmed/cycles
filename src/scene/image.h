@@ -32,7 +32,6 @@ class RenderStats;
 class Scene;
 class SceneParams;
 class ColorSpaceProcessor;
-class VDBImageLoader;
 
 /* Image Parameters */
 class ImageParams {
@@ -82,7 +81,6 @@ class ImageHandle {
   int kernel_id() const;
 
   device_image *vdb_image_memory() const;
-  VDBImageLoader *vdb_loader() const;
 
   ImageManager *get_manager() const;
 

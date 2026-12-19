@@ -224,14 +224,6 @@ if(WITH_OPENIMAGEDENOISE)
   add_definitions(-DWITH_OPENIMAGEDENOISE)
 endif()
 
-if(WITH_OPENVDB)
-  add_definitions(-DWITH_OPENVDB)
-endif()
-
-if(WITH_NANOVDB)
-  add_definitions(-DWITH_NANOVDB)
-endif()
-
 if(WITH_OPENSUBDIV)
   add_definitions(-DWITH_OPENSUBDIV)
 endif()

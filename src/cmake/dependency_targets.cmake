@@ -42,29 +42,6 @@ if(WITH_MANIFOLD)
 endif()
 
 # -----------------------------------------------------------------------------
-# Configure OpenVDB
-
-add_library(bf_deps_optional_openvdb INTERFACE)
-add_library(bf::dependencies::optional::openvdb ALIAS bf_deps_optional_openvdb)
-
-if(WITH_OPENVDB)
-  target_compile_definitions(bf_deps_optional_openvdb INTERFACE WITH_OPENVDB)
-  if(WITH_OPENVDB_BLOSC)
-    target_compile_definitions(bf_deps_optional_openvdb INTERFACE WITH_OPENVDB_BLOSC)
-  endif()
-  if(WITH_OPENVDB_3_ABI_COMPATIBLE)
-    target_compile_definitions(bf_deps_optional_openvdb INTERFACE OPENVDB_3_ABI_COMPATIBLE)
-  endif()
-
-  target_include_directories(bf_deps_optional_openvdb SYSTEM INTERFACE ${OPENVDB_INCLUDE_DIRS})
-  target_link_libraries(bf_deps_optional_openvdb
-    INTERFACE
-    ${OPENVDB_LIBRARIES}
-    bf::dependencies::optional::tbb
-  )
-endif()
-
-# -----------------------------------------------------------------------------
 # Configure Ceres
 add_library(bf_deps_optional_ceres INTERFACE)
 add_library(bf::dependencies::optional::ceres ALIAS bf_deps_optional_ceres)
@@ -128,18 +105,6 @@ target_link_libraries(bf_deps_freetype INTERFACE ${FREETYPE_LIBRARIES} ${BROTLI_
 # Configure OpenImageIO
 
 add_library(bf::dependencies::openimageio ALIAS OpenImageIO::OpenImageIO)
-
-# -----------------------------------------------------------------------------
-# Configure Alembic
-
-add_library(bf_deps_optional_alembic INTERFACE)
-add_library(bf::dependencies::optional::alembic ALIAS bf_deps_optional_alembic)
-
-if(WITH_ALEMBIC)
-  target_compile_definitions(bf_deps_optional_alembic INTERFACE WITH_ALEMBIC)
-  target_include_directories(bf_deps_optional_alembic SYSTEM INTERFACE ${ALEMBIC_INCLUDE_DIRS})
-  target_link_libraries(bf_deps_optional_alembic INTERFACE ${ALEMBIC_LIBRARIES})
-endif()
 
 # -----------------------------------------------------------------------------
 # Configure OpenSubdiv
@@ -240,16 +205,6 @@ if(WITH_VULKAN_BACKEND)
   target_compile_definitions(bf_deps_optional_shaderc INTERFACE WITH_SHADERC)
   target_include_directories(bf_deps_optional_shaderc SYSTEM INTERFACE ${SHADERC_INCLUDE_DIRS})
   target_link_libraries(bf_deps_optional_shaderc INTERFACE ${SHADERC_LIBRARIES})
-endif()
-
-# -----------------------------------------------------------------------------
-# Configure NanoVDB
-
-add_library(bf_deps_optional_nanovdb INTERFACE)
-add_library(bf::dependencies::optional::nanovdb ALIAS bf_deps_optional_nanovdb)
-
-if(WITH_NANOVDB)
-  target_include_directories(bf_deps_optional_nanovdb SYSTEM INTERFACE ${NANOVDB_INCLUDE_DIR})
 endif()
 
 # -----------------------------------------------------------------------------

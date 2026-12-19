@@ -23,9 +23,4 @@ bool ImageLoader::equals(const ImageLoader *a, const ImageLoader *b)
   return (a && b && typeid(*a) == typeid(*b) && a->equals(*b));
 }
 
-bool ImageLoader::is_vdb_loader() const
-{
-  return false;
-}
-
 CCL_NAMESPACE_END

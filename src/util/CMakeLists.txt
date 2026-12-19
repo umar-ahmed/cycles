@@ -22,8 +22,6 @@ set(SRC
   math_cdf.cpp
   md5.cpp
   murmurhash.cpp
-  nanovdb.cpp
-  openvdb.cpp
   path.cpp
   profiling.cpp
   string.cpp
@@ -40,7 +38,6 @@ set(SRC
 set(LIB
   PUBLIC bf::dependencies::openimageio
   PUBLIC bf::dependencies::optional::tbb
-  PUBLIC bf::dependencies::optional::openvdb
   PRIVATE bf::dependencies::optional::opencolorio
   PRIVATE bf::dependencies::zstd
   PRIVATE bf::dependencies::openexr
@@ -93,9 +90,7 @@ set(SRC_HEADERS
   math_spherical_harmonics.h
   md5.h
   murmurhash.h
-  nanovdb.h
   openimagedenoise.h
-  openvdb.h
   optimization.h
   param.h
   path.h
@@ -161,11 +156,6 @@ endif()
 
 include_directories(${INC})
 include_directories(SYSTEM ${INC_SYS})
-
-# This works around the issue described in #120317 and https://github.com/AcademySoftwareFoundation/openvdb/pull/1786
-if(WITH_OPENVDB AND MSVC_CLANG)
-  set_source_files_properties(openvdb.cpp PROPERTIES COMPILE_FLAGS -fno-delayed-template-parsing)
-endif()
 
 if(WIN32 AND WITH_CYCLES_OPENCOLORIO)
   add_definitions(-DOpenColorIO_SKIP_IMPORTS)

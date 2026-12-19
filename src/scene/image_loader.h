@@ -76,9 +76,6 @@ class ImageLoader {
   /* Compare avoid loading the same image multiple times. */
   virtual bool equals(const ImageLoader &other) const = 0;
   static bool equals(const ImageLoader *a, const ImageLoader *b);
-
-  /* Test if this loader will load NanoVDB. */
-  virtual bool is_vdb_loader() const;
 };
 
 CCL_NAMESPACE_END
