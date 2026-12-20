@@ -98,6 +98,50 @@ if(WITH_CYCLES_STANDALONE)
     endif()
   endif()
 
+  if(EMSCRIPTEN)
+    # Command line application for Node.js: run main() on a worker thread so the main thread
+    # stays free to start the TBB worker threads, and give access to the host file system.
+    target_link_options(cycles PRIVATE
+      -sPROXY_TO_PTHREAD
+      -sNODERAWFS
+      -sEXIT_RUNTIME
+      -sALLOW_MEMORY_GROWTH
+      -sMAXIMUM_MEMORY=4GB
+      -sINITIAL_MEMORY=256MB
+      -sSTACK_SIZE=8MB
+      -sDEFAULT_PTHREAD_STACK_SIZE=8MB
+      -sPTHREAD_POOL_SIZE_STRICT=0
+    )
+
+    # Browser build of the same application, with the example scenes preloaded into its virtual
+    # file system. See wasm/web for a page that runs it.
+    #
+    # Workers for threads are created up front: when they were created on demand, exiting after a
+    # render sometimes hung in the browser.
+    get_target_property(_cycles_app_sources cycles SOURCES)
+    add_executable(cycles_web ${_cycles_app_sources})
+    target_link_libraries(cycles_web PRIVATE ${LIB})
+    target_link_options(cycles_web PRIVATE
+      -sENVIRONMENT=web,worker
+      -sMODULARIZE
+      -sEXPORT_ES6
+      -sEXPORT_NAME=createCycles
+      -sINVOKE_RUN=0
+      -sEXPORTED_RUNTIME_METHODS=callMain,FS
+      -sPROXY_TO_PTHREAD
+      -sEXIT_RUNTIME
+      -sALLOW_MEMORY_GROWTH
+      -sMAXIMUM_MEMORY=4GB
+      -sINITIAL_MEMORY=256MB
+      -sSTACK_SIZE=8MB
+      -sDEFAULT_PTHREAD_STACK_SIZE=8MB
+      -sPTHREAD_POOL_SIZE_STRICT=0
+      -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency+8
+      --preload-file ${CMAKE_SOURCE_DIR}/examples@/examples
+    )
+    unset(_cycles_app_sources)
+  endif()
+
   if(CYCLES_STANDALONE_REPOSITORY)
     cycles_install_libraries(cycles)
   endif()

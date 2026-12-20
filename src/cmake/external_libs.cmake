@@ -341,7 +341,10 @@ endif()
 ###########################################################################
 
 # Check for ARM Neon Support
-if(NOT DEFINED SUPPORTS_NEON_BUILD)
+if(EMSCRIPTEN)
+  # Emscripten emulates Neon intrinsics, but WebAssembly is not ARM.
+  set(SUPPORTS_NEON_BUILD FALSE)
+elseif(NOT DEFINED SUPPORTS_NEON_BUILD)
   include(CheckCXXSourceCompiles)
   check_cxx_source_compiles(
     "#include <arm_neon.h>

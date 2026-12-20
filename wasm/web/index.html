@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cycles WebAssembly</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 60rem; }
+  label { margin-right: 1rem; }
+  #log { background: #f4f4f4; padding: 0.5rem; height: 12rem; overflow: auto; white-space: pre-wrap; font-size: 0.8rem; }
+  img { margin-top: 1rem; image-rendering: pixelated; border: 1px solid #ccc; }
+</style>
+</head>
+<body>
+<h1>Cycles on WebAssembly (CPU)</h1>
+<p>
+  <label>Scene
+    <select id="scene">
+      <option>scene_monkey.xml</option>
+      <option>scene_cornell_box.xml</option>
+      <option>scene_caustics.xml</option>
+      <option>scene_cube_surface.xml</option>
+      <option>scene_cube_volume.xml</option>
+      <option>scene_sphere_bump.xml</option>
+      <option>scene_world_volume.xml</option>
+    </select>
+  </label>
+  <label>Samples <input id="samples" type="number" value="32" min="1" style="width: 5rem"></label>
+  <label>Size <input id="width" type="number" value="320" style="width: 5rem"> &times;
+    <input id="height" type="number" value="240" style="width: 5rem"></label>
+  <button id="render">Render</button>
+</p>
+<div id="status"></div>
+<img id="image" alt="">
+<div id="log"></div>
+<script type="module">
+import createCycles from './cycles_web.js';
+
+const $ = (id) => document.getElementById(id);
+const log = (text) => {
+  console.log(text);
+  $('log').textContent += text + '\n';
+  $('log').scrollTop = $('log').scrollHeight;
+};
+
+if (!crossOriginIsolated) {
+  log('This page needs cross-origin isolation (COOP/COEP headers) for threads, see serve.mjs.');
+}
+
+$('render').onclick = async () => {
+  $('render').disabled = true;
+  $('status').textContent = 'Rendering...';
+  const start = performance.now();
+  try {
+    /* The application exits after one render, so create a new instance each time. */
+    let module;
+    const exited = new Promise((resolve) => {
+      createCycles({
+        print: log,
+        printErr: log,
+        onExit: resolve,
+      }).then((m) => {
+        module = m;
+        m.FS.chdir('/examples');
+        m.callMain([
+          '--background', '--quiet',
+          '--samples', $('samples').value,
+          '--width', $('width').value,
+          '--height', $('height').value,
+          '--output', '/render.png',
+          $('scene').value,
+        ]);
+      });
+    });
+    const code = await exited;
+    const seconds = ((performance.now() - start) / 1000).toFixed(2);
+    if (code !== 0) {
+      throw new Error(`Cycles exited with code ${code}`);
+    }
+    const png = module.FS.readFile('/render.png');
+    $('image').src = URL.createObjectURL(new Blob([png], { type: 'image/png' }));
+    $('status').textContent = `Rendered in ${seconds} s with ${navigator.hardwareConcurrency} threads.`;
+    window.renderResult = { ok: true, seconds };
+  }
+  catch (error) {
+    $('status').textContent = 'Failed: ' + error.message;
+    window.renderResult = { ok: false, error: error.message };
+  }
+  $('render').disabled = false;
+};
+</script>
+</body>
+</html>

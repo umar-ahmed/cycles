@@ -57,6 +57,13 @@ int TaskScheduler::users = 0;
 int TaskScheduler::active_num_threads = 0;
 unique_ptr<tbb::global_control> TaskScheduler::global_control;
 
+#ifdef __EMSCRIPTEN__
+/* TBB worker threads get a 64 KB stack by default with Emscripten, which is not enough for the
+ * kernels. Match the stack size of other threads, set with -sDEFAULT_PTHREAD_STACK_SIZE. */
+static unique_ptr<tbb::global_control> stack_size_control;
+static constexpr size_t emscripten_thread_stack_size = 8 * 1024 * 1024;
+#endif
+
 void TaskScheduler::init(const int num_threads)
 {
   const thread_scoped_lock lock(mutex);
@@ -66,6 +73,10 @@ void TaskScheduler::init(const int num_threads)
   if (users != 1) {
     return;
   }
+#ifdef __EMSCRIPTEN__
+  stack_size_control = make_unique<tbb::global_control>(tbb::global_control::thread_stack_size,
+                                                        emscripten_thread_stack_size);
+#endif
   if (num_threads > 0) {
     /* Automatic number of threads. */
     LOG_INFO << "Overriding number of TBB threads to " << num_threads << ".";
@@ -85,6 +96,9 @@ void TaskScheduler::exit()
   if (users == 0) {
     global_control.reset();
     active_num_threads = 0;
+#ifdef __EMSCRIPTEN__
+    stack_size_control.reset();
+#endif
   }
 }
 

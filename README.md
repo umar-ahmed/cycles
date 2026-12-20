@@ -7,7 +7,7 @@ https://www.cycles-renderer.org
 
 ## Building
 
-This fork is being trimmed down to a CPU-only core as the starting point for a WebAssembly and WebGPU port. Cycles is built as a standalone application. See [BUILDING.md](BUILDING.md) for instructions.
+This fork is being trimmed down to a CPU-only core as the starting point for a WebAssembly and WebGPU port. Cycles is built as a standalone application, natively or for WebAssembly (Node.js and browsers). See [BUILDING.md](BUILDING.md) for instructions.
 
 ## Examples
 
