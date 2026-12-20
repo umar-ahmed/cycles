@@ -24,12 +24,20 @@ template<int SIZE, typename T> class ccl_try_align(16) StackAllocator {
 
   /* Allocator construction/destruction. */
 
-  StackAllocator() : pointer_(0), use_stack_(true) {}
+  StackAllocator() : pointer_(0), use_stack_(true), stack_(data_) {}
 
-  StackAllocator(const StackAllocator & /*unused*/) : pointer_(0), use_stack_(true) {}
+  /* A copy allocates from the heap, since its own storage may be gone while the memory is still
+   * in use: libc++ grows a vector through a temporary copy of its allocator. It still knows the
+   * stack storage of the allocator it was copied from, so it does not try to free memory that
+   * was allocated from there. */
+  StackAllocator(const StackAllocator &other)
+      : pointer_(0), use_stack_(false), stack_(other.stack_)
+  {
+  }
 
   template<class U>
-  StackAllocator(const StackAllocator<SIZE, U> & /*unused*/) : pointer_(0), use_stack_(false)
+  StackAllocator(const StackAllocator<SIZE, U> & /*unused*/)
+      : pointer_(0), use_stack_(false), stack_(nullptr)
   {
   }
 
@@ -65,7 +73,7 @@ template<int SIZE, typename T> class ccl_try_align(16) StackAllocator {
     if (p == nullptr) {
       return;
     }
-    if (p < data_ || p >= data_ + SIZE) {
+    if (!is_stack_memory(p)) {
       util_guarded_mem_free(n * sizeof(T));
 #ifdef WITH_BLENDER_GUARDEDALLOC
       MEM_delete_void(static_cast<void *>(p));
@@ -75,6 +83,12 @@ template<int SIZE, typename T> class ccl_try_align(16) StackAllocator {
       return;
     }
     /* We don't support memory free for the stack allocator. */
+  }
+
+  bool is_stack_memory(const T *p) const
+  {
+    return (p >= data_ && p < data_ + SIZE) ||
+           (stack_ != nullptr && p >= stack_ && p < stack_ + SIZE);
   }
 
   /* Address of an reference. */
@@ -141,6 +155,8 @@ template<int SIZE, typename T> class ccl_try_align(16) StackAllocator {
  private:
   int pointer_;
   bool use_stack_;
+  /* Stack storage of the allocator this one was copied from, or its own. */
+  const T *stack_;
   T data_[SIZE];
 };
 
