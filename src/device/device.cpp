@@ -281,8 +281,8 @@ void GPUDevice::init_host_memory(const size_t preferred_texture_headroom,
   /* Limit amount of host mapped memory, because allocating too much can
    * cause system instability. Leave at least half or 4 GB of system
    * memory free, whichever is smaller. */
-  const size_t default_limit = 4 * 1024 * 1024 * 1024LL;
-  const size_t system_ram = system_physical_ram();
+  const uint64_t default_limit = 4 * 1024 * 1024 * 1024LL;
+  const uint64_t system_ram = system_physical_ram();
 
   if (system_ram > 0) {
     if (system_ram / 2 > default_limit) {

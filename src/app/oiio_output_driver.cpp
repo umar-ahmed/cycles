@@ -56,7 +56,7 @@ void OIIOOutputDriver::write_render_tile(const Tile &tile)
   OIIO::ImageBuf image_buffer(spec,
                               pixels.data() + (height - 1) * width * 4,
                               AutoStride,
-                              -width * 4 * sizeof(float),
+                              -OIIO::stride_t(width * 4 * sizeof(float)),
                               AutoStride);
 
   /* Apply gamma correction for (some) non-linear file formats.

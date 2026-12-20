@@ -754,7 +754,8 @@ bool path_read_compressed_binary(const string &path, vector<uint8_t> &binary)
     return false;
   }
 
-  const size_t full_size = ZSTD_getFrameContentSize(compressed.data(), compressed.size());
+  const unsigned long long full_size = ZSTD_getFrameContentSize(compressed.data(),
+                                                                compressed.size());
 
   if (full_size == ZSTD_CONTENTSIZE_ERROR) {
     /* Potentially corrupted file? */
@@ -763,6 +764,10 @@ bool path_read_compressed_binary(const string &path, vector<uint8_t> &binary)
   if (full_size == ZSTD_CONTENTSIZE_UNKNOWN) {
     /* Technically this is an optional field, but we can expect it to be set for now.
      * Otherwise we'd need streaming decompression and repeated resizing of the vector. */
+    return false;
+  }
+  if (full_size > SIZE_MAX) {
+    /* Does not fit in the address space, on 32-bit platforms. */
     return false;
   }
 
